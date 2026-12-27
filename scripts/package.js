@@ -85,7 +85,7 @@ function main() {
 </PackageManifest>
 `);
     fs.writeFileSync(path.join(stage, '[Content_Types].xml'), `<?xml version="1.0" encoding="utf-8"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension=".json" ContentType="application/json" /><Default Extension=".vsixmanifest" ContentType="text/xml" /><Default Extension=".js" ContentType="application/javascript" /><Default Extension=".css" ContentType="text/css" /><Default Extension=".svg" ContentType="image/svg+xml" /><Default Extension=".html" ContentType="text/html" /><Default Extension=".md" ContentType="text/markdown" /><Default Extension=".txt" ContentType="text/plain" /><Default Extension=".wasm" ContentType="application/wasm" /></Types>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension=".json" ContentType="application/json" /><Default Extension=".vsixmanifest" ContentType="text/xml" /><Default Extension=".js" ContentType="application/javascript" /><Default Extension=".css" ContentType="text/css" /><Default Extension=".svg" ContentType="image/svg+xml" /><Default Extension=".html" ContentType="text/html" /><Default Extension=".png" ContentType="image/png" /><Default Extension=".md" ContentType="text/markdown" /><Default Extension=".txt" ContentType="text/plain" /><Default Extension=".wasm" ContentType="application/wasm" /></Types>
 `);
 
     const out = path.join(root, `${pkg.name}-${pkg.version}.vsix`);

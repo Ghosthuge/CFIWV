@@ -1,4 +1,8 @@
-# cpp-code-graph-CFIWV
+<p align="center">
+  <img src="docs/assets/cfiwv-logo.png" alt="CFIWV" width="374">
+</p>
+
+# CFIWV
 
 **CFIWV** 把代码、需求和架构决策整理成一份可提交、可校验、可播放的 `.cfiwv/groups.yaml`，并在 VS Code 画布、协作台、无头 CLI 与 agent skills 中复用同一份真源。
 
@@ -8,6 +12,14 @@
 - **可验证**：`map check`、`map facts`、`map schema`、`--verify-lines` 可进 CI，也可用 `--json` 接入自动化。
 
 [离线交互原型](docs/prototypes/architecture.html) · [工作台](docs/workbench.md) · [画布](docs/canvas.md) · [使用手册](docs/usage.md) · [演进计划](docs/roadmap.md)
+
+## 介绍视频
+
+[![CFIWV 介绍视频](docs/assets/cfiwv-cover.png)](docs/media/CFIWV.mp4)
+
+▶ [观看 CFIWV 介绍视频（56 秒，MP4）](docs/media/CFIWV.mp4)
+
+56 秒了解 CFIWV：从架构全景追到源码，用 Scene 回放调用链，再把选区交给 AI。
 
 ## 主要能力
 
