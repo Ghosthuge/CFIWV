@@ -18,7 +18,7 @@ export function GraphNav({ current, change }) {
     </nav>;
 }
 
-export default function TopBar({ onWork, model, selection, status, search, onLevel, onCrumb, onNewNode, onAutoLayout, focusOn, onToggleFocus, flowing, onToggleFlow, history, onUndo, onRedo, onExportDrawio, l2Compact, onToggleL2Compact }) {
+export default function TopBar({ onWork, model, selection, status, search, onLevel, onCrumb, onNewNode, onAutoLayout, focusOn, onToggleFocus, flowing, onToggleFlow, history, onUndo, onRedo, onExportDrawio, l2Compact, onToggleL2Compact, authoredViews, activeViewId, onOpenAuthoredView }) {
     const level = model ? model.level : 0;
     // The level tabs already name the layer. Only show the path inside a group.
     const crumbs = model?.parentGroupId ? (model.crumbs || []).filter(c => c.groupId && c.level > level) : [];
@@ -71,6 +71,21 @@ export default function TopBar({ onWork, model, selection, status, search, onLev
                     </button>
                 ))}
             </div>
+
+            {Array.isArray(authoredViews) && authoredViews.length > 0 && onOpenAuthoredView ? (
+                <label className="cf-authored-view-picker" title="切换已保存的架构图或任务视图">
+                    <span>图</span>
+                    <select aria-label="切换架构图或任务视图" value={activeViewId || ''}
+                        onChange={(event) => onOpenAuthoredView(event.target.value)}>
+                        <option value="" disabled>选择图</option>
+                        {authoredViews.map((item) => (
+                            <option key={item.id} value={item.id}>
+                                {item.title} · L{item.level} · {item.role === 'architecture' ? '架构' : '视图'}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+            ) : null}
 
             {search}
 

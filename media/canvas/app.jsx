@@ -1918,6 +1918,9 @@ export default function App() {
             <TopBar
                 onWork={model?.workbench ? id => openWork(id) : null}
                 model={model}
+                authoredViews={model?.views || []}
+                activeViewId={viewText?.viewId || ''}
+                onOpenAuthoredView={openAuthoredView}
                 selection={selection}
                 status={status}
                 search={searchBox}

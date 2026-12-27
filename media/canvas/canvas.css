@@ -2277,6 +2277,24 @@ body.cf-dock-dragging * { cursor: row-resize !important; }
     border-radius: 4px;
     font-size: 11px;
 }
+.cf-authored-view-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+    color: #93a4bd;
+    font-size: 11px;
+}
+.cf-authored-view-picker select {
+    width: 190px;
+    max-width: 22vw;
+    padding: 4px 6px;
+    color: #dbe7f5;
+    background: #16202e;
+    border: 1px solid #2b3648;
+    border-radius: 4px;
+    font-size: 11px;
+}
 .cf-view-head-gap { flex: 1 1 auto; }
 .cf-view-head .cf-btn { flex: 0 0 auto; }
 .cf-view-tabs {
