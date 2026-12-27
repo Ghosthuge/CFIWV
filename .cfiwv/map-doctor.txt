@@ -1,0 +1,4 @@
+cfiwv map doctor — 23 groups, 59 edges
+  local       24 layout keys · 0 visible refs · 0 scene refs（.cfiwv/local/，gitignored；本机画布状态，不参与图一致性）
+status: design 0 · impl 0 · verified 0 · 未标注 23（L1/L2 组）
+ok: 跨文件引用一致

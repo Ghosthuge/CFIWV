@@ -1,0 +1,1 @@
+ok: .cfiwv/*.yaml 都符合 schema

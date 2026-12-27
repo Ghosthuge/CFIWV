@@ -1,0 +1,280 @@
+# 示例教形态，不教事实：这是「自定义 bands」的完整形态参考（不是某个真实仓库的事实）。
+#
+# 与默认三带（host/feature/support）的区别：
+#   * 顶层 `bands:` 由项目自己的真实依赖/构建 DAG 决定，名字与数量都来自项目；
+#   * 每个 L2 模块用 `band:` 指到一个声明的 id（不再写 `layer:`）；
+#   * 带的显示顺序 = `order` 升序；不写 order 的带排在后面，按声明顺序；
+#   * 空带允许：下面故意留一个 `telemetry` 空带，checker 只给 EMPTY-BAND warn（在报告里说明原因即可）。
+#
+# 读法：入口层 → 调度层 → 对象层 → 平台层，是一条依赖向下、回调向上的内核式链路。
+schema: cfiwv-groups/1
+summary: 示例：一个内核式系统按「系统调用入口 → 调度执行 → 对象内存 → 平台驱动」四带组织；bands 来自项目自己的依赖/构建 DAG，而不是写死的三带。
+
+bands:
+  - id: entry
+    title: 系统调用入口
+    order: 10
+  - id: sched
+    title: 调度与执行
+    order: 20
+  - id: object
+    title: 对象与内存
+    order: 30
+  - id: telemetry
+    title: 可观测（示例空带）
+    order: 35
+  - id: platform
+    title: 平台与驱动
+    order: 40
+    color: '#9aa7b8'
+
+symbols:
+  function:src/entry/syscall.c:sys_dispatch:
+    label: 系统调用分发
+    note: 按调用号分发到具体子系统；未知调用号直接返回 -ENOSYS，不落任何状态
+    file: src/entry/syscall.c
+    line: 42
+    kind: function
+  function:src/entry/syscall.c:sys_read:
+    label: 读调用
+    note: 校验用户缓冲区后调用对象层读取；坏指针在入口拒绝
+    file: src/entry/syscall.c
+    line: 88
+    kind: function
+  function:src/entry/ioctl.c:ioctl_enter:
+    label: 设备控制入口
+    note: 校验用户指针后进入驱动层 ioctl；越界指针在入口处拒绝
+    file: src/entry/ioctl.c
+    line: 18
+    kind: function
+  function:src/entry/ioctl.c:ioctl_validate:
+    label: 控制参数校验
+    note: 按设备类型校验参数；不认识的命令返回 -EINVAL
+    file: src/entry/ioctl.c
+    line: 61
+    kind: function
+  function:src/sched/runqueue.c:rq_pick_next:
+    label: 选下一个任务
+    note: 从当前运行队列挑最高优先级任务；空队列返回 idle
+    file: src/sched/runqueue.c
+    line: 77
+    kind: function
+  function:src/sched/runqueue.c:rq_enqueue:
+    label: 任务入队
+    note: 按优先级插入运行队列；队列满时返回失败而不是覆盖
+    file: src/sched/runqueue.c
+    line: 132
+    kind: function
+  function:src/sched/switch.c:context_switch:
+    label: 上下文切换
+    note: 保存旧任务寄存器并装载新任务；切换失败保留旧上下文
+    file: src/sched/switch.c
+    line: 31
+    kind: function
+  function:src/object/slab.c:slab_alloc:
+    label: 小对象分配
+    note: 从 per-CPU slab 取一个对象；slab 用尽时向页分配器要新页
+    file: src/object/slab.c
+    line: 96
+    kind: function
+  function:src/object/slab.c:slab_free:
+    label: 小对象归还
+    note: 把对象放回所在 slab；跨 slab 归还是调用方 bug，触发断言
+    file: src/object/slab.c
+    line: 148
+    kind: function
+  function:src/object/refcount.c:obj_put:
+    label: 释放对象引用
+    note: 引用计数归零时回调析构；计数为负说明有重复释放，触发断言
+    file: src/object/refcount.c
+    line: 54
+    kind: function
+  function:src/platform/irq.c:irq_handle:
+    label: 中断入口
+    note: 读中断控制器状态并派发到设备 handler；未知中断只记录不处理
+    file: src/platform/irq.c
+    line: 61
+    kind: function
+  function:src/platform/irq.c:irq_ack:
+    label: 中断确认
+    note: 向控制器写 EOI；控制器状态异常时记录并停止派发
+    file: src/platform/irq.c
+    line: 100
+    kind: function
+  function:src/platform/pci.c:pci_probe:
+    label: 设备探测
+    note: 扫描总线并绑定驱动；绑定失败释放已申请的资源
+    file: src/platform/pci.c
+    line: 25
+    kind: function
+  function:src/platform/pci.c:pci_bind:
+    label: 驱动绑定
+    note: 给设备挂上匹配的驱动；没有匹配驱动时留在待绑定队列
+    file: src/platform/pci.c
+    line: 74
+    kind: function
+  function:src/platform/pci.c:pci_release:
+    label: 设备释放
+    note: 解绑驱动并释放 BAR 资源；重复释放只记一次
+    file: src/platform/pci.c
+    line: 118
+    kind: function
+
+nodes:
+  - function:src/entry/syscall.c:sys_dispatch
+  - function:src/entry/syscall.c:sys_read
+  - function:src/entry/ioctl.c:ioctl_enter
+  - function:src/entry/ioctl.c:ioctl_validate
+  - function:src/sched/runqueue.c:rq_pick_next
+  - function:src/sched/runqueue.c:rq_enqueue
+  - function:src/sched/switch.c:context_switch
+  - function:src/object/slab.c:slab_alloc
+  - function:src/object/slab.c:slab_free
+  - function:src/object/refcount.c:obj_put
+  - function:src/platform/irq.c:irq_handle
+  - function:src/platform/irq.c:irq_ack
+  - function:src/platform/pci.c:pci_probe
+  - function:src/platform/pci.c:pci_bind
+  - function:src/platform/pci.c:pci_release
+
+groups:
+  # L1 构件：能力短语；一个函数只能属于一个 L1。
+  - id: g-syscall
+    title: 系统调用与校验
+    level: 1
+    members:
+      - function:src/entry/syscall.c:sys_dispatch
+      - function:src/entry/syscall.c:sys_read
+    description: 接收用户态调用号并分发；参数校验失败在入口返回，不进入内核
+  - id: g-ioctl
+    title: 设备控制入口
+    level: 1
+    members:
+      - function:src/entry/ioctl.c:ioctl_enter
+      - function:src/entry/ioctl.c:ioctl_validate
+    description: 校验用户指针与命令后转发到驱动；越界/未知命令在入口拒绝
+  - id: g-sched
+    title: 运行队列与切换
+    level: 1
+    members:
+      - function:src/sched/runqueue.c:rq_pick_next
+      - function:src/sched/runqueue.c:rq_enqueue
+      - function:src/sched/switch.c:context_switch
+    description: 选任务并完成上下文切换；队列为空时落到 idle 任务
+  - id: g-object
+    title: 对象生命周期
+    level: 1
+    members:
+      - function:src/object/slab.c:slab_alloc
+      - function:src/object/slab.c:slab_free
+      - function:src/object/refcount.c:obj_put
+    description: 分配与释放内核对象；重复释放触发断言而不是静默损坏
+  - id: g-irq
+    title: 中断处理
+    level: 1
+    members:
+      - function:src/platform/irq.c:irq_handle
+      - function:src/platform/irq.c:irq_ack
+    description: 读中断控制器并派发 handler；未知中断只记录
+  - id: g-pci
+    title: 总线与设备探测
+    level: 1
+    members:
+      - function:src/platform/pci.c:pci_probe
+      - function:src/platform/pci.c:pci_bind
+      - function:src/platform/pci.c:pci_release
+    description: 扫描总线、绑定驱动并释放设备资源；失败时释放已申请资源
+
+  # L2 模块：members 只写 group:<L1 id>；band 指向上面声明的 id（不是 layer）。
+  - id: mod-entry
+    title: 系统调用入口
+    level: 2
+    band: entry
+    members:
+      - group:g-syscall
+      - group:g-ioctl
+    description: 对外只暴露系统调用/设备控制入口；负责参数校验，不实现调度与内存
+  - id: mod-sched
+    title: 调度器
+    level: 2
+    band: sched
+    members:
+      - group:g-sched
+    description: 从运行队列选任务并完成上下文切换；入口层通过它让出 CPU
+  - id: mod-object
+    title: 对象与内存
+    level: 2
+    band: object
+    members:
+      - group:g-object
+    description: 内核对象的分配/引用计数/释放；不决定谁在何时调度
+  - id: mod-platform
+    title: 平台与驱动
+    level: 2
+    band: platform
+    members:
+      - group:g-irq
+      - group:g-pci
+    description: 中断、总线与设备驱动；向上提供硬件事件，不实现对象生命周期
+
+edges:
+  - from: function:src/entry/syscall.c:sys_dispatch
+    to: function:src/sched/runqueue.c:rq_pick_next
+    label: 让出 CPU
+    kind: manual
+  - from: function:src/sched/runqueue.c:rq_pick_next
+    to: function:src/sched/switch.c:context_switch
+    label: 选中任务后切换
+    kind: manual
+  - from: function:src/sched/runqueue.c:rq_enqueue
+    to: function:src/sched/runqueue.c:rq_pick_next
+    label: 入队后参与调度
+    kind: manual
+  - from: function:src/entry/ioctl.c:ioctl_enter
+    to: function:src/platform/irq.c:irq_handle
+    label: 设备控制下沉
+    kind: manual
+  - from: function:src/entry/ioctl.c:ioctl_validate
+    to: function:src/platform/pci.c:pci_bind
+    label: 校验后绑定设备
+    kind: manual
+  - from: function:src/sched/switch.c:context_switch
+    to: function:src/object/refcount.c:obj_put
+    label: 切换前释放旧引用
+    kind: manual
+  - from: function:src/sched/switch.c:context_switch
+    to: function:src/sched/runqueue.c:rq_enqueue
+    label: 切回时重新入队
+    kind: manual
+  - from: function:src/object/slab.c:slab_alloc
+    to: function:src/object/slab.c:slab_free
+    label: 分配后归还
+    kind: manual
+  - from: function:src/platform/irq.c:irq_handle
+    to: function:src/platform/irq.c:irq_ack
+    label: 处理完确认中断
+    kind: manual
+  - from: function:src/platform/irq.c:irq_ack
+    to: function:src/sched/runqueue.c:rq_enqueue
+    label: 唤醒等待任务
+    kind: manual
+  - from: function:src/platform/pci.c:pci_probe
+    to: function:src/platform/pci.c:pci_bind
+    label: 探测后绑定
+    kind: manual
+  - from: function:src/platform/pci.c:pci_bind
+    to: function:src/object/slab.c:slab_alloc
+    label: 申请驱动对象
+    kind: manual
+  - from: function:src/platform/pci.c:pci_release
+    to: function:src/object/refcount.c:obj_put
+    label: 释放设备引用
+    kind: manual
+  - from: function:src/entry/syscall.c:sys_read
+    to: function:src/object/refcount.c:obj_put
+    label: 读完释放引用
+    kind: manual
+  - from: function:src/entry/syscall.c:sys_dispatch
+    to: function:src/object/refcount.c:obj_put
+    label: 调用结束释放引用
+    kind: manual

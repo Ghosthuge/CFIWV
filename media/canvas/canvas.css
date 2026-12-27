@@ -1,0 +1,2524 @@
+/* media/canvas/canvas.css
+ *
+ * Styles for the CFIWV relation canvas webview (React + @xyflow/react).
+ *
+ * The React Flow "base" rules are inlined below (they are the layout-critical
+ * subset of @xyflow/react/dist/base.css), because the host loads exactly one
+ * stylesheet: media/canvas/canvas.css. Everything after the `cf-` comment
+ * banner is our own theme.
+ */
+
+/* ---------------------------------------------------------------- react flow */
+
+.react-flow {
+    direction: ltr;
+    --xy-edge-stroke-default: #b1b1b7;
+    --xy-edge-stroke-width-default: 1;
+    --xy-edge-stroke-selected-default: #555;
+    --xy-connectionline-stroke-default: #b1b1b7;
+    --xy-connectionline-stroke-width-default: 1;
+    --xy-attribution-background-color-default: rgba(255, 255, 255, 0.5);
+    --xy-background-color-default: transparent;
+    --xy-handle-background-color-default: #333;
+    --xy-selection-background-color-default: rgba(150, 150, 180, 0.1);
+    --xy-selection-border-default: 1px dotted rgba(155, 155, 155, 0.8);
+    background-color: var(--xy-background-color, var(--xy-background-color-default));
+}
+.react-flow__background {
+    background-color: var(--xy-background-color-props, var(--xy-background-color, var(--xy-background-color-default)));
+    pointer-events: none;
+    z-index: -1;
+}
+.react-flow__container {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    top: 0;
+    left: 0;
+}
+.react-flow__pane {
+    z-index: 1;
+    touch-action: none;
+}
+.react-flow__pane.draggable {
+    cursor: grab;
+}
+.react-flow__pane.dragging {
+    cursor: grabbing;
+}
+.react-flow__pane.selection {
+    cursor: pointer;
+}
+.react-flow__viewport {
+    transform-origin: 0 0;
+    z-index: 2;
+    pointer-events: none;
+}
+.react-flow__renderer {
+    z-index: 4;
+}
+.react-flow__selection {
+    z-index: 6;
+}
+.react-flow__nodesselection-rect:focus,
+.react-flow__nodesselection-rect:focus-visible {
+    outline: none;
+}
+.react-flow__edge-path {
+    stroke: var(--xy-edge-stroke, var(--xy-edge-stroke-default));
+    stroke-width: var(--xy-edge-stroke-width, var(--xy-edge-stroke-width-default));
+    fill: none;
+}
+.react-flow__connection-path {
+    stroke: var(--xy-connectionline-stroke, var(--xy-connectionline-stroke-default));
+    stroke-width: var(--xy-connectionline-stroke-width, var(--xy-connectionline-stroke-width-default));
+    fill: none;
+}
+.react-flow .react-flow__edges {
+    position: absolute;
+}
+.react-flow .react-flow__edges svg {
+    overflow: visible;
+    position: absolute;
+    pointer-events: none;
+}
+.react-flow__edge {
+    pointer-events: visibleStroke;
+}
+.react-flow__edge.selectable {
+    cursor: pointer;
+}
+.react-flow__edge.inactive {
+    pointer-events: none;
+}
+.react-flow__edge.selected,
+.react-flow__edge:focus,
+.react-flow__edge:focus-visible {
+    outline: none;
+}
+.react-flow__edge.selected .react-flow__edge-path,
+.react-flow__edge.selectable:focus .react-flow__edge-path,
+.react-flow__edge.selectable:focus-visible .react-flow__edge-path {
+    stroke: var(--xy-edge-stroke-selected, var(--xy-edge-stroke-selected-default));
+}
+.react-flow__edge-textwrapper {
+    /* Labels are decoration only: clicks must fall through to the 28px-wide
+       invisible edge-interaction path so the edge (not the text) gets selected. */
+    pointer-events: none;
+}
+.react-flow__edge .react-flow__edge-text {
+    pointer-events: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.react-flow__arrowhead polyline {
+    stroke: var(--xy-edge-stroke, var(--xy-edge-stroke-default));
+}
+.react-flow__arrowhead polyline.arrowclosed {
+    fill: var(--xy-edge-stroke, var(--xy-edge-stroke-default));
+}
+.react-flow__connection {
+    pointer-events: none;
+}
+svg.react-flow__connectionline {
+    z-index: 1001;
+    overflow: visible;
+    position: absolute;
+}
+.react-flow__nodes {
+    pointer-events: none;
+    transform-origin: 0 0;
+}
+.react-flow__node {
+    position: absolute;
+    -webkit-user-select: none;
+    user-select: none;
+    pointer-events: all;
+    transform-origin: 0 0;
+    box-sizing: border-box;
+    cursor: default;
+}
+.react-flow__node.selectable {
+    cursor: pointer;
+}
+.react-flow__node.draggable {
+    cursor: grab;
+    pointer-events: all;
+}
+.react-flow__node.draggable.dragging {
+    cursor: grabbing;
+}
+.react-flow__nodesselection {
+    z-index: 3;
+    transform-origin: left top;
+    pointer-events: none;
+}
+.react-flow__nodesselection-rect {
+    position: absolute;
+    pointer-events: all;
+    cursor: grab;
+}
+.react-flow__handle {
+    position: absolute;
+    pointer-events: none;
+    min-width: 5px;
+    min-height: 5px;
+    background-color: var(--xy-handle-background-color, var(--xy-handle-background-color-default));
+}
+.react-flow__handle.connectingfrom {
+    pointer-events: all;
+}
+.react-flow__handle.connectionindicator {
+    pointer-events: all;
+    cursor: crosshair;
+}
+.react-flow__handle-bottom {
+    top: auto;
+    left: 50%;
+    bottom: 0;
+    transform: translate(-50%, 50%);
+}
+.react-flow__handle-top {
+    top: 0;
+    left: 50%;
+    transform: translate(-50%, -50%);
+}
+.react-flow__handle-left {
+    top: 50%;
+    left: 0;
+    transform: translate(-50%, -50%);
+}
+.react-flow__handle-right {
+    top: 50%;
+    right: 0;
+    transform: translate(50%, -50%);
+}
+.react-flow__edgeupdater {
+    cursor: move;
+    pointer-events: all;
+}
+.react-flow__panel {
+    position: absolute;
+    z-index: 5;
+    margin: 15px;
+}
+.react-flow__panel.top {
+    top: 0;
+}
+.react-flow__panel.bottom {
+    bottom: 0;
+}
+.react-flow__panel.left {
+    left: 0;
+}
+.react-flow__panel.right {
+    right: 0;
+}
+.react-flow__attribution {
+    font-size: 10px;
+    background: var(--xy-attribution-background-color, var(--xy-attribution-background-color-default));
+    padding: 2px 3px;
+    margin: 0;
+}
+.react-flow__attribution a {
+    text-decoration: none;
+    color: #999;
+}
+.react-flow__edgelabel-renderer {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    -webkit-user-select: none;
+    user-select: none;
+    left: 0;
+    top: 0;
+}
+.react-flow__connection-path {
+    stroke-linecap: round;
+}
+.react-flow__selection {
+    background: var(--xy-selection-background-color, var(--xy-selection-background-color-default));
+    border: var(--xy-selection-border, var(--xy-selection-border-default));
+}
+.react-flow__nodesselection-rect,
+.react-flow__selection {
+    background: rgba(74, 163, 255, 0.08);
+    border: 1px dashed rgba(74, 163, 255, 0.7);
+}
+
+/* ------------------------------------------------------------------- theme */
+
+:root {
+    --cf-bg: var(--vscode-editor-background, #12161d);
+    --cf-bg-elevated: var(--vscode-sideBar-background, #161c26);
+    --cf-panel: var(--vscode-editorWidget-background, #161c26);
+    --cf-border: var(--vscode-panel-border, #263143);
+    --cf-border-soft: rgba(120, 140, 170, 0.18);
+    --cf-fg: var(--vscode-editor-foreground, #d6dde8);
+    --cf-fg-dim: var(--vscode-descriptionForeground, #8b95a7);
+    --cf-accent: var(--vscode-focusBorder, #4aa3ff);
+    --cf-danger: var(--vscode-errorForeground, #ff6b6b);
+    --cf-font: var(--vscode-font-family, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif);
+    --cf-mono: var(--vscode-editor-font-family, 'Cascadia Code', Consolas, monospace);
+}
+
+html,
+body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: var(--cf-bg);
+    color: var(--cf-fg);
+    font-family: var(--cf-font);
+    font-size: 12px;
+}
+
+#root {
+    height: 100%;
+}
+
+.cf-app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    min-height: 0;
+    background: var(--cf-bg);
+    color: var(--cf-fg);
+    position: relative;
+}
+
+/* ----------------------------------------------------------------- top bar */
+
+.cf-topbar {
+    flex: 0 0 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 10px;
+    box-sizing: border-box;
+    background: var(--cf-bg-elevated);
+    border-bottom: 1px solid var(--cf-border);
+    user-select: none;
+    overflow: hidden;
+}
+
+.cf-topbar { overflow:visible; z-index:6; position:relative; }
+.cf-tools { position:relative; }
+.cf-tools > div { position:absolute; top:calc(100% + 6px); right:0; display:grid; gap:5px; padding:7px;
+    background:var(--cf-panel); border:1px solid var(--cf-border); border-radius:8px; box-shadow:0 6px 18px #0005; }
+.cf-tools .cf-btn { white-space:nowrap; }
+.cf-tools summary { list-style:none; }
+.cf-tools summary::after { content:' ▾'; }
+.cf-topbar .cf-levels { flex:0 0 auto; }
+.cf-topbar .cf-search { margin:0 auto; min-width:90px; flex:0 1 240px; }
+.cf-topbar .cf-topbar-meta { flex:0 1 auto; max-width:160px; }
+@media(max-width:1050px) {
+    .cf-topbar { gap:4px; padding:0 5px; }
+    .cf-topbar :is(.cf-tab,.cf-btn) { padding-inline:6px; }
+    .cf-topbar .cf-topbar-meta { display:none; }
+}
+@media(max-width:850px) {
+    .cf-topbar { flex-wrap:wrap; height:auto; flex-basis:auto; padding:4px; }
+    .cf-topbar .cf-actions { flex-wrap:wrap; }
+    .cf-topbar .cf-search { flex:1 1 135px; }
+}
+.cf-topbar > button { white-space:nowrap; }
+.cf-start { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; pointer-events:auto; margin-top:12px; }
+.cf-empty:has(.cf-start) { background:var(--cf-panel); width:min(80%,440px); }
+.cf-views { display:flex; gap:3px; align-items:center; flex:none; border-right:1px solid var(--cf-border); padding-right:8px; }
+.cf-work {
+    color:var(--cf-fg); background:var(--cf-bg); padding:0; margin:auto;
+    width:100vw; max-width:none; height:100vh; max-height:none;
+    border:0; font:13px/1.6 var(--cf-font); overflow:hidden;
+}
+.wk-content { display:flex; flex:1; min-height:0; }
+.cf-work.wk-card-pane {
+    flex:0 0 min(334px, 84vw); width:min(334px, 84vw); height:auto; margin:0; overflow:auto; padding:16px;
+    border-left:1px solid var(--cf-border); background:var(--cf-panel); box-sizing:border-box; overflow-wrap:anywhere;
+}
+.wk-card-pane + .cf-right { display:none; }
+.wk-card-pane fieldset { padding:0; border:0; margin:0; }
+.wk-card-pane label { display:grid; gap:5px; font-size:12px; color:var(--cf-fg-dim); grid-template-columns:minmax(0,1fr); }
+.wk-card-pane :is(input,select) { width:100%; }
+.wk-card-pane .wk-box { padding:0; margin-top:10px; background:none; border:none; }
+.wk-card-pane .wk-row button { white-space:normal; overflow-wrap:anywhere; }
+.cf-card-links { display:grid; gap:8px; padding-bottom:10px; border-bottom:1px solid var(--cf-border); }
+.cf-card-links kbd { color:var(--cf-fg-dim); font-size:11px; }
+.cf-card-links summary { cursor:pointer; }
+.cf-card-links details button { display:block; width:100%; margin-top:5px; text-align:left; overflow-wrap:anywhere; white-space:normal; }
+@media (max-width:850px) {
+    .wk-content:has(.wk-card-pane) main { display:none; }
+    .wk-content .wk-card-pane { flex:1; }
+}
+.cf-work[open] { display:flex; flex-direction:column; }
+.cf-work * { box-sizing:border-box; min-width:0; }
+.cf-work :is(h2,h3,p) { margin:0; }
+.cf-work h2 { font-weight:550; font-size:18px; }
+.cf-work h3 { font-size:15px; }
+.cf-work small,.cf-work p { color:var(--cf-fg-dim); font-size:12px; }
+.cf-work :is(header,footer) { padding:10px 16px; background:var(--cf-panel); flex:none; }
+.cf-work header { border-bottom:1px solid var(--cf-border); }
+.cf-work header b { margin-right:10px; letter-spacing:1px; }
+.cf-work footer { border-top:1px solid var(--cf-border); }
+.cf-work main { flex:1; overflow:auto; padding:18px 22px; overflow-wrap:anywhere; }
+.cf-work :is(button,select,input:not([type=checkbox]),textarea) {
+    border-radius:5px; font:inherit; color:inherit; padding:6px 10px;
+    border:1px solid var(--cf-border); background:var(--cf-bg); max-width:100%;
+}
+.cf-work :is(button,summary) { cursor:pointer; }
+.cf-work button:disabled { opacity:.48; cursor:default; }
+.cf-work :is(button:hover,button[aria-pressed=true],:focus-visible) { border-color:var(--cf-accent); }
+.cf-work button[aria-pressed=true],.wk-badge {
+    background:color-mix(in srgb,var(--cf-accent) 14%,var(--cf-bg)); font-weight:600;
+}
+.cf-work button.wk-primary { background:var(--vscode-button-background,#1766a5); color:var(--vscode-button-foreground,white); }
+.cf-work textarea { width:100%; resize:vertical; }
+.cf-work option { color:var(--cf-fg); background:var(--cf-panel); }
+.cf-work pre { margin:0; overflow:auto; max-height:42vh; white-space:pre-wrap; padding:12px; font:12px/1.65 var(--cf-mono); background:var(--cf-bg); border-radius:6px; }
+.wk-row,.wk-steps { display:flex; align-items:center; flex-wrap:wrap; gap:7px; }
+.wk-steps button { flex:1 1 110px; min-height:58px; }
+.wk-row > input:not([type=checkbox]) { flex:1 1 160px; }
+.wk-end { margin-left:auto; }
+.wk-stack,.cf-work main { display:flex; flex-direction:column; gap:12px; }
+.cf-work main > * { flex:none; }
+.wk-box { border:1px solid var(--cf-border); padding:14px; border-radius:8px; background:var(--cf-bg-elevated); }
+.wk-note { border-left:2px solid var(--cf-accent); padding:6px 12px; }
+.wk-warning { color:var(--vscode-editorWarning-foreground,#e7a355); }
+.wk-badge { padding:5px 10px; border-radius:5px; }
+.wk-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(250px,35%); gap:14px; align-items:start; }
+.wk-library { display:grid; grid-template-columns:minmax(210px,30%) minmax(0,1fr); gap:18px; align-items:start; }
+.wk-choices { display:flex; flex-direction:column; gap:5px; max-height:165px; overflow:auto; }
+.wk-choices button { text-align:left; white-space:normal; overflow-wrap:anywhere; }
+.wk-index { max-height:52vh; }
+.wk-index small { display:block; }
+.wk-library :is(li,.wk-note) { margin:5px 0; white-space:pre-line; }
+.cf-work pre.wk-formula { font-size:16px; border-left:3px solid var(--cf-accent); overflow-wrap:anywhere; }
+.wk-field { display:grid; grid-template-columns:135px minmax(0,1fr); align-items:center; gap:8px; }
+.wk-scroll { overflow:auto; max-height:60vh; border:1px solid var(--cf-border); border-radius:8px;
+    background-image:radial-gradient(var(--cf-border) 1px,transparent 1px); background-size:16px 16px; }
+.wk-board { position:relative; transform-origin:top left; }
+.wk-board svg { color:var(--cf-accent); }
+.wk-board svg text { fill:var(--cf-fg); paint-order:stroke; stroke:var(--cf-bg); stroke-width:5px; font-size:12px; }
+.cf-work button.wk-node { position:absolute; display:grid; align-content:center; gap:6px; padding:10px;
+    background:var(--cf-panel); overflow:hidden; cursor:move; border-radius:8px; touch-action:none; }
+.cf-work button.wk-derived { border-style:dashed; cursor:pointer; }
+@media(max-width:800px) {
+    .wk-grid,.wk-library { grid-template-columns:1fr; }
+    .wk-index { max-height:22vh; }
+    .cf-work main { padding:12px; }
+    .cf-work :is(header,footer) { padding:7px; }
+    .cf-work header b { display:none; }
+    .wk-field { grid-template-columns:1fr; gap:2px; }
+    .cf-work button { padding:5px 7px; }
+}
+
+.cf-crumbs {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.cf-crumb {
+    border: 0;
+    background: transparent;
+    color: var(--cf-fg-dim);
+    font: inherit;
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 4px;
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cf-crumb:hover {
+    color: var(--cf-accent);
+    background: rgba(74, 163, 255, 0.12);
+}
+
+.cf-crumb-current {
+    color: var(--cf-fg);
+    cursor: default;
+    font-weight: 600;
+}
+
+.cf-crumb-current:hover {
+    color: var(--cf-fg);
+    background: transparent;
+}
+
+.cf-crumb-sep {
+    color: var(--cf-fg-dim);
+    opacity: 0.6;
+}
+
+.cf-levels {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.cf-tab {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--cf-fg-dim);
+    font: inherit;
+    cursor: pointer;
+    padding: 4px 10px;
+    border-radius: 5px;
+    white-space: nowrap;
+}
+
+.cf-tab:hover {
+    color: var(--cf-fg);
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.cf-tab-active {
+    color: #eaf2ff;
+    background: rgba(74, 163, 255, 0.18);
+    border-color: rgba(74, 163, 255, 0.55);
+}
+
+.cf-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+}
+
+.cf-btn {
+    border: 1px solid var(--cf-border);
+    background: var(--cf-panel);
+    color: var(--cf-fg);
+    font: inherit;
+    cursor: pointer;
+    padding: 4px 10px;
+    border-radius: 5px;
+    white-space: nowrap;
+}
+
+.cf-btn:hover:not(:disabled) {
+    border-color: var(--cf-accent);
+    color: #fff;
+    background: rgba(74, 163, 255, 0.16);
+}
+
+.cf-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.cf-btn-primary {
+    border-color: rgba(74, 163, 255, 0.6);
+    background: rgba(74, 163, 255, 0.2);
+    color: #eaf2ff;
+}
+
+.cf-btn-danger {
+    border-color: rgba(255, 107, 107, 0.45);
+    color: var(--cf-danger);
+    background: rgba(255, 107, 107, 0.08);
+}
+
+.cf-btn-danger:hover:not(:disabled) {
+    border-color: var(--cf-danger);
+    color: #fff;
+    background: rgba(255, 107, 107, 0.24);
+}
+
+.cf-btn-small {
+    padding: 2px 7px;
+    font-size: 11px;
+}
+
+.cf-topbar-meta {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    flex: 0 0 auto;
+    max-width: 320px;
+    overflow: hidden;
+}
+
+.cf-status {
+    color: var(--cf-fg-dim);
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 180px;
+}
+
+.cf-count {
+    color: var(--cf-fg-dim);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ error banner */
+
+.cf-error {
+    position: absolute;
+    top: 44px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 30;
+    max-width: 70%;
+    padding: 7px 14px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 107, 107, 0.65);
+    background: rgba(93, 22, 28, 0.96);
+    color: #ffe3e3;
+    font-size: 12px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+    white-space: pre-wrap;
+}
+
+/* ----------------------------------------------------------------- body */
+
+.cf-body {
+    flex: 1 1 auto;
+    display: flex;
+    min-height: 0;
+    min-width: 0;
+}
+
+.cf-canvas {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    background: var(--cf-bg);
+}
+
+.cf-flow {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.cf-empty {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 8;
+    pointer-events: none;
+    color: var(--cf-fg-dim);
+    font-size: 13px;
+    line-height: 1.7;
+    text-align: center;
+    padding: 14px 20px;
+    border: 1px dashed var(--cf-border);
+    border-radius: 10px;
+    background: rgba(22, 28, 38, 0.55);
+    max-width: 520px;
+}
+
+/* ------------------------------------------------------------------ cards */
+
+.react-flow__node-cfNode {
+    background: transparent;
+    border: 0;
+    padding: 0;
+}
+
+.cf-card {
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    padding: 8px 12px 8px 14px;
+    border: 1px solid var(--cf-border);
+    border-left: 4px solid var(--cf-accent);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    /* visible: the four port dots are centred on the card edge and must not be
+       clipped in half. Text truncation is handled by the child rows below. */
+    overflow: visible;
+    cursor: grab;
+    color: var(--cf-fg);
+    background-color: rgba(92, 102, 117, 0.12);
+    transition: box-shadow 120ms ease, border-color 120ms ease;
+}
+
+.cf-card:active {
+    cursor: grabbing;
+}
+
+.cf-card-group {
+    border-style: dashed;
+    border-left-style: solid;
+    border-radius: 10px;
+}
+
+.cf-card-selected,
+.react-flow__node.selected .cf-card {
+    border-color: var(--cf-accent);
+    box-shadow: 0 0 0 1px var(--cf-accent), 0 8px 22px rgba(74, 163, 255, 0.28);
+}
+
+.cf-card-label {
+    font-weight: 600;
+    font-size: 13px;
+    line-height: 18px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cf-card-sub {
+    font-size: 11px;
+    line-height: 15px;
+    color: #aeb9c9;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cf-card-meta {
+    font-size: 10.5px;
+    line-height: 14px;
+    color: var(--cf-fg-dim);
+    font-family: var(--cf-mono);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ------------------------------------------------------ group status badge */
+
+/* 落地状态角标（设计 / 实现 / 已核对）。绝对定位在框内右下角：它不参与流式布局，
+   所以既不撑大 228x84 的盒子，也不挤掉标题；pointer-events:none 让选中、拖拽和
+   双击进组照旧落在卡片上。groups.yaml 没写 status 时 nodes.jsx 根本不渲染这个元素。 */
+.cf-card-status {
+    position: absolute;
+    right: 8px;
+    bottom: 5px;
+    box-sizing: border-box;
+    height: 16px;
+    padding: 0 6px;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+    background: #12161d;
+    color: var(--cf-fg-dim);
+    font-family: var(--cf-font);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 14px;
+    white-space: nowrap;
+    pointer-events: none;
+    user-select: none;
+}
+
+.cf-card-status-design {
+    color: #4aa3ff;
+}
+
+.cf-card-status-impl {
+    color: #ffb454;
+}
+
+.cf-card-status-verified {
+    color: #3ecf8e;
+}
+
+/* ------------------------------------------------------------------ ports */
+
+.react-flow__handle.cf-port {
+    width: 16px;
+    height: 16px;
+    min-width: 16px;
+    min-height: 16px;
+    border-radius: 50%;
+    border: 2px solid var(--cf-accent, #5c6675);
+    background: #12161d;
+    pointer-events: all;
+    z-index: 20;
+    box-sizing: border-box;
+    transition: width 90ms ease, height 90ms ease, background-color 90ms ease, box-shadow 90ms ease;
+}
+
+.react-flow__handle.cf-port:hover,
+.react-flow__handle.cf-port.connectingfrom,
+.react-flow__handle.cf-port.connectionindicator:hover {
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
+    min-height: 20px;
+    background: var(--cf-accent, #5c6675);
+    box-shadow: 0 0 0 4px rgba(74, 163, 255, 0.2);
+    cursor: crosshair;
+}
+
+.react-flow__handle.cf-port.connectionindicator {
+    cursor: crosshair;
+}
+
+/* ------------------------------------------------------------------- edges */
+
+.react-flow__edge-text {
+    font-size: 11px;
+    font-family: var(--cf-font);
+}
+
+.react-flow__edge-textbg {
+    stroke-width: 1;
+}
+
+.react-flow__arrowhead polyline.arrowclosed {
+    fill: currentColor;
+}
+
+/* React Flow's licence badge must not glow white on the dark canvas. */
+.react-flow__attribution {
+    background: transparent;
+    color: #47526b;
+    opacity: 0.75;
+}
+
+.react-flow__attribution a {
+    color: #57657f;
+}
+
+/* --------------------------------------------------------------- inspector */
+
+.cf-inspector {
+    flex: 0 0 320px;
+    width: 320px;
+    min-width: 320px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--cf-bg-elevated);
+    border-left: 1px solid var(--cf-border);
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+.cf-inspector-head {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px 8px;
+    border-bottom: 1px solid var(--cf-border);
+}
+
+.cf-inspector-head h2 {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    color: var(--cf-fg);
+}
+
+.cf-inspector-kind {
+    font-size: 11px;
+    color: var(--cf-fg-dim);
+}
+
+.cf-inspector-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.cf-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.cf-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.cf-field-label {
+    font-size: 11px;
+    color: var(--cf-fg-dim);
+    letter-spacing: 0.3px;
+}
+
+.cf-input,
+.cf-textarea {
+    width: 100%;
+    box-sizing: border-box;
+    background: var(--vscode-input-background, #10151d);
+    color: var(--cf-fg);
+    border: 1px solid var(--vscode-input-border, var(--cf-border));
+    border-radius: 5px;
+    padding: 5px 7px;
+    font-family: inherit;
+    font-size: 12px;
+    outline: none;
+    resize: vertical;
+}
+
+.cf-input:focus,
+.cf-textarea:focus {
+    border-color: var(--cf-accent);
+    box-shadow: 0 0 0 1px rgba(74, 163, 255, 0.35);
+}
+
+.cf-color-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.cf-color-input {
+    width: 34px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--cf-border);
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+}
+
+.cf-color-hex {
+    font-family: var(--cf-mono);
+    font-size: 11px;
+    color: var(--cf-fg-dim);
+    flex: 1 1 auto;
+}
+
+.cf-swatches {
+    display: flex;
+    gap: 6px;
+    padding-top: 6px;
+}
+
+.cf-swatch {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    cursor: pointer;
+    padding: 0;
+}
+
+.cf-swatch:hover {
+    transform: scale(1.18);
+    border-color: #fff;
+}
+
+.cf-readonly {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 8px;
+    border-top: 1px solid var(--cf-border-soft);
+}
+
+.cf-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 11.5px;
+    line-height: 16px;
+}
+
+.cf-row-label {
+    flex: 0 0 42px;
+    color: var(--cf-fg-dim);
+}
+
+.cf-row-value {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--cf-fg);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cf-row-value.cf-wrap {
+    white-space: normal;
+    word-break: break-all;
+    font-size: 11px;
+}
+
+.cf-mono {
+    font-family: var(--cf-mono);
+    font-size: 10.5px;
+}
+
+.cf-buttons {
+    display: flex;
+    gap: 8px;
+    padding-top: 4px;
+}
+
+.cf-buttons .cf-btn {
+    flex: 1 1 auto;
+}
+
+/* ---------------------------------------------------------------- overview */
+
+.cf-overview {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.cf-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.cf-stat {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border: 1px solid var(--cf-border);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.02);
+    font-size: 11.5px;
+    color: var(--cf-fg-dim);
+}
+
+.cf-stat b {
+    color: var(--cf-fg);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.cf-selection-line {
+    color: var(--cf-fg-dim);
+    font-size: 11.5px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--cf-border-soft);
+}
+
+.cf-hints {
+    margin: 0;
+    padding: 0 0 0 16px;
+    color: var(--cf-fg-dim);
+    font-size: 11.5px;
+    line-height: 1.9;
+}
+
+/* Scrollbars inside the inspector */
+.cf-inspector-body::-webkit-scrollbar {
+    width: 10px;
+}
+.cf-inspector-body::-webkit-scrollbar-thumb {
+    background: rgba(120, 140, 170, 0.35);
+    border-radius: 5px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+}
+.cf-inspector-body::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.cf-hint {
+    margin: 8px 0 10px;
+    color: #98a2b3;
+    font-size: 11.5px;
+    line-height: 1.55;
+}
+
+.cf-hint b {
+    color: #dbe4f0;
+    font-weight: 600;
+}
+
+/* ------------------------------------------------------- edge interaction */
+
+.react-flow__edge .react-flow__edge-interaction {
+    cursor: pointer;
+}
+
+/* Hover: thicken + brighten the visible stroke. Inline strokeWidth from the
+   model wins over plain rules, so these need !important. */
+.react-flow__edge:hover .react-flow__edge-path {
+    stroke-width: 2.6px !important;
+    filter: brightness(1.3) drop-shadow(0 0 3px rgba(120, 160, 220, 0.35));
+}
+
+/* Selected: thicker still, glowing, plus the port dots below. Declared after
+   :hover so a selected edge keeps its 3px width while hovered. */
+.react-flow__edge.selected .react-flow__edge-path,
+.react-flow__edge.selected:focus .react-flow__edge-path,
+.react-flow__edge.selected:focus-visible .react-flow__edge-path {
+    stroke-width: 3px !important;
+    filter: brightness(1.45) drop-shadow(0 0 5px rgba(120, 170, 255, 0.5));
+}
+
+/* Endpoint dots of a selected edge: rendered in flow space via ViewportPortal. */
+.cf-edge-dot {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1.5px solid #0e1219;
+    box-sizing: border-box;
+    pointer-events: none;
+    z-index: 4;
+}
+
+/* --------------------------------------------- inspector (S4 interactions) */
+
+.cf-field-block {
+    gap: 6px;
+}
+
+.cf-inline {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.cf-select {
+    flex: 1 1 auto;
+    min-width: 0;
+    box-sizing: border-box;
+    background: var(--vscode-dropdown-background, #10151d);
+    color: var(--cf-fg);
+    border: 1px solid var(--cf-border);
+    border-radius: 5px;
+    padding: 5px 6px;
+    font-family: inherit;
+    font-size: 12px;
+    outline: none;
+    cursor: pointer;
+}
+
+.cf-select:focus {
+    border-color: var(--cf-accent);
+}
+
+.cf-muted {
+    color: var(--cf-fg-dim);
+    font-size: 11.5px;
+}
+
+.cf-ancestors {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+
+.cf-ancestor-sep {
+    color: var(--cf-fg-dim);
+    font-size: 10px;
+}
+
+.cf-pill {
+    max-width: 100%;
+    padding: 2px 8px;
+    border-radius: 10px;
+    border: 1px solid var(--cf-border);
+    background: rgba(74, 163, 255, 0.08);
+    color: #cfd8e6;
+    font-family: inherit;
+    font-size: 11px;
+    line-height: 18px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cf-pill:hover {
+    border-color: var(--cf-accent);
+    background: rgba(74, 163, 255, 0.18);
+    color: #fff;
+}
+
+.cf-members {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--cf-border);
+    border-radius: 6px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.015);
+}
+
+.cf-member-search input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 4px 8px;
+    border: 0;
+    border-bottom: 1px solid var(--cf-border);
+    background: transparent;
+    color: var(--cf-fg);
+    font-family: inherit;
+    font-size: 11.5px;
+    outline: none;
+}
+
+.cf-member-search input:focus {
+    background: rgba(74, 163, 255, 0.08);
+}
+
+.cf-member-search input::placeholder {
+    color: #6f7c92;
+}
+
+.cf-member-head,
+.cf-member {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 40px 30px;
+    gap: 6px;
+    align-items: center;
+}
+
+.cf-member-head {
+    padding: 3px 8px;
+    border-bottom: 1px solid var(--cf-border);
+    color: #77839a;
+    font-size: 10px;
+}
+
+.cf-member-head span:last-child,
+.cf-member-count {
+    text-align: right;
+}
+
+.cf-member-body {
+    display: flex;
+    flex-direction: column;
+    max-height: 240px;
+    overflow-y: auto;
+}
+
+.cf-member {
+    text-align: left;
+    padding: 3px 8px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: #cfd8e6;
+    font-family: var(--cf-mono);
+    font-size: 11px;
+    line-height: 16px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.cf-member-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cf-member-kind {
+    color: #77839a;
+    font-size: 10px;
+    text-align: center;
+}
+
+.cf-member-count {
+    color: #8b95a7;
+    font-size: 10px;
+}
+
+.cf-member-foot {
+    padding: 3px 8px;
+    border-top: 1px solid var(--cf-border);
+    color: #77839a;
+    font-size: 10px;
+}
+
+.cf-member:hover {
+    background: rgba(74, 163, 255, 0.12);
+    border-color: var(--cf-border);
+    color: #fff;
+}
+
+.cf-hint-small {
+    margin: -4px 0 0;
+    font-size: 10.5px;
+    color: #77839a;
+}
+
+.cf-edge-ends {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.cf-edge-end {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    padding: 6px 8px;
+    border: 1px solid var(--cf-border);
+    border-radius: 5px;
+    background: var(--vscode-input-background, #10151d);
+    color: var(--cf-fg);
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    text-align: left;
+}
+
+.cf-edge-end:hover {
+    border-color: var(--cf-accent);
+}
+
+.cf-edge-end-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cf-edge-arrow {
+    color: var(--cf-fg-dim);
+    font-size: 12px;
+}
+
+.cf-edge-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.cf-edge-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    border-radius: 4px;
+    background: rgba(120, 140, 170, 0.07);
+    font-size: 11px;
+    color: #cfd8e6;
+}
+
+/* Band panels (media/canvas/nodes.jsx BandAreaNode) are the one title mechanism at every
+   level — L0 block, L1 module, L2 architecture layer. The old floating `cf-cluster-label`
+   above the cards was removed with it. */
+
+/* Band panel at every level (L0 block / L1 module / L2 architecture layer): a titled
+   surface behind the cards. Only the title strip is interactive (double-click folds). */
+.cf-band-area {
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px 0;
+    border: 1px dashed #33405a;
+    border-radius: 14px;
+    background: rgba(79, 156, 249, 0.05);
+    color: #8ea3c4;
+    font-size: 12px;
+    user-select: none;
+    pointer-events: none;
+}
+
+.cf-band-area-title {
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: #a8b8d4;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cf-band-area-count {
+    flex: none;
+    color: #7f8ea8;
+}
+
+/* The ONLY interactive part of a partition panel: the rest of the surface stays a pass-through
+   for pan / box-select / wheel, so folding can never make the board feel stuck. */
+.cf-band-area-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    margin: -6px -8px 0;
+    padding: 4px 8px;
+    border-radius: 8px;
+    cursor: grab;
+    pointer-events: auto;
+    user-select: none;
+}
+
+.cf-band-area-head:active { cursor: grabbing; }
+
+.cf-band-area-head:hover {
+    background: rgba(79, 156, 249, 0.12);
+}
+
+.cf-band-area-head:hover .cf-band-area-title {
+    color: #dbe8ff;
+}
+
+.cf-band-area-folded {
+    background: rgba(79, 156, 249, 0.02);
+}
+
+.cf-band-area-folded .cf-band-area-head {
+    color: #8ea3c4;
+}
+
+/* Keep the layout and hit areas stable as zoom and selection change. */
+.cf-canvas:not([data-detail=full]) .cf-card-meta,
+.cf-canvas[data-detail=overview] :is(.cf-card-sub, .cf-card-status, .cf-band-area-count),
+.cf-canvas[data-detail=compact] .cf-edge-label-dim { display: none; }
+.cf-canvas[data-detail=compact] .cf-card-label { font-size: 15px; line-height: 20px; }
+.cf-canvas[data-detail=overview] .cf-band-area-title { font-size: 20px; }
+.cf-canvas[data-detail=overview] .cf-card-label {
+    font-size: 19px;
+    line-height: 23px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+.cf-canvas[data-detail=overview] .cf-card:not(:hover):not(.cf-card-selected) .cf-port { opacity: 0; }
+
+.cf-card:is([data-relation=upstream], [data-relation=source]) { --relation: #7dd3fc; }
+.cf-card:is([data-relation=downstream], [data-relation=target]) { --relation: #5ee5b3; }
+.cf-card[data-relation=both] { --relation: #d5b7ff; }
+.cf-card[data-relation]:not([data-relation=selected]) { border-color: var(--relation); }
+.react-flow__node.selected .cf-card[data-relation=selected] { border-color: #ffd166; }
+.cf-relation {
+    display: inline-block;
+    margin-right: 7px;
+    color: var(--relation);
+    font-weight: 600;
+}
+/* An inert aggregate may cross a clickable band header. */
+.react-flow__edge.cf-edge-bundle:not(.selectable) { pointer-events: none; }
+.cf-edge-muted { opacity: 0.25; }
+.cf-edge-muted:hover { opacity: 0.8; }
+.cf-edge-label.cf-edge-label-related { color: #ffe6aa; border-color: #c39a40; }
+.cf-direction { stroke: #fffbe5; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 9 39; }
+@media (prefers-reduced-motion: no-preference) {
+    .cf-direction { animation: cf-trace 2.1s linear forwards; }
+    .cf-card, .cf-edge { transition: opacity 130ms ease, border-color 130ms ease; }
+}
+@keyframes cf-trace {
+    from { stroke-dashoffset: 0; }
+    85% { opacity: 1; }
+    to { stroke-dashoffset: -144; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .cf-direction { display: none; }
+}
+
+.cf-card-dim {
+    opacity: 0.24;
+}
+.cf-btn-on {
+    border-color: #4f9cf9;
+    color: #cfe3ff;
+}
+
+
+/* Right-hand band panel (media/canvas/bandPanel.jsx): fold a block without drilling in. */
+.cf-bands {
+    position: absolute;
+    right: 12px;
+    top: 12px;
+    z-index: 5;
+    width: 210px;
+    max-height: 55%;
+    overflow: auto;
+    padding: 8px;
+    border: 1px solid #33405a;
+    border-radius: 10px;
+    background: rgba(20, 26, 37, 0.92);
+    color: #c9d4e3;
+    font-size: 12px;
+}
+.cf-bands-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 6px;
+    color: #8fa3c0;
+}
+/* Collapsible header: the whole title is the toggle, so the panel has one obvious affordance. */
+.cf-bands-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+.cf-bands-toggle:hover { color: #dbe8ff; }
+.cf-bands-caret { color: #7f8ea8; font-size: 10px; }
+.cf-bands-count {
+    padding: 0 5px;
+    border-radius: 7px;
+    background: #1d2a3d;
+    color: #8fc3ff;
+    font-size: 10px;
+}
+.cf-bands-collapsed {
+    width: auto;
+    padding: 3px 8px;
+}
+.cf-bands-collapsed .cf-bands-head { margin-bottom: 0; }
+.cf-btn-mini {
+    padding: 1px 6px;
+    font-size: 11px;
+}
+.cf-band-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 2px;
+    cursor: pointer;
+}
+.cf-band-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.cf-band-count {
+    color: #7f8ea8;
+}
+
+/* Flow animation (A2): only detail edges; bundle edges stay dashed summaries. */
+.cf-edge-flow .react-flow__edge-path {
+    animation: cf-dash 1.1s linear infinite;
+}
+@keyframes cf-dash {
+    to {
+        stroke-dashoffset: -24;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .cf-edge-flow .react-flow__edge-path {
+        animation: none;
+    }
+}
+
+
+/* Explain panel: replaces the Inspector column while a phenomenon is open. */
+.cf-explain {
+    width: 320px;
+    flex: 0 0 320px;
+    display: flex;
+    flex-direction: column;
+    border-left: 1px solid #2a3444;
+    background: #121823;
+    color: #c9d4e3;
+    font-size: 12px;
+    overflow: hidden;
+}
+.cf-explain-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid #2a3444;
+}
+.cf-explain-title { flex: 1; font-weight: 600; }
+.cf-explain-meta {
+    padding: 6px 12px;
+    color: #7f8ea8;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.cf-explain-steps { flex: 1; overflow: auto; padding: 4px 8px; }
+.cf-explain-step {
+    display: grid;
+    grid-template-columns: 22px 1fr auto;
+    gap: 6px;
+    width: 100%;
+    text-align: left;
+    padding: 6px;
+    margin-bottom: 2px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+.cf-explain-step:hover { background: #18202d; }
+.cf-explain-step-active { border-color: #4f9cf9; background: #1a2434; }
+.cf-explain-index { color: #7f8ea8; }
+.cf-explain-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-explain-via { color: #8b95a7; font-size: 11px; }
+.cf-explain-code {
+    grid-column: 2 / span 2;
+    color: #6f7f99;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.cf-explain-note { padding: 6px 12px; color: #cfe3ff; border-top: 1px solid #2a3444; }
+.cf-explain-block { padding: 6px 12px; border-top: 1px solid #2a3444; }
+.cf-explain-block-title { color: #8fa3c0; margin-bottom: 4px; }
+.cf-explain-run { display: flex; gap: 8px; padding: 2px 0; }
+.cf-explain-run-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-explain-run-count { color: #7f8ea8; }
+.cf-explain-unknowns { padding: 6px 12px; border-top: 1px solid #2a3444; color: #f2b8b8; }
+.cf-explain-unknown { margin-bottom: 4px; }
+.cf-explain-source { padding: 8px 12px; border-top: 1px solid #2a3444; color: #6f7f99; }
+
+
+/* Right pane: property / scenes tabs (the scenes list is the entry point of playback). */
+.cf-right {
+    display: flex;
+    flex-direction: column;
+    width: 320px;
+    flex: 0 0 320px;
+    min-height: 0;
+    border-left: 1px solid #2a3444;
+    background: #121823;
+}
+.cf-right-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 6px 8px;
+    border-bottom: 1px solid #2a3444;
+}
+.cf-right-body {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+}
+.cf-right-body > .cf-inspector,
+.cf-right-body > .cf-scenes,
+.cf-right-body > .cf-explain {
+    width: 100%;
+    flex: 1;
+    border-left: 0;
+}
+.cf-scenes {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    color: #c9d4e3;
+    font-size: 12px;
+    overflow: auto;
+}
+.cf-scene-hint,
+.cf-scene-error {
+    padding: 8px 12px;
+    color: #f2b8b8;
+}
+.cf-scene-hint { color: #8fa3c0; }
+.cf-scene-list { list-style: none; margin: 0; padding: 6px; }
+.cf-scene-item {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 8px;
+    width: 100%;
+    padding: 8px 10px;
+    margin-bottom: 4px;
+    border: 1px solid #33405a;
+    border-radius: 8px;
+    background: #151b26;
+    color: inherit;
+    cursor: pointer;
+    text-align: left;
+}
+.cf-scene-item:hover { border-color: #4f9cf9; }
+.cf-scene-item-title { font-weight: 600; }
+.cf-scene-item-sub { grid-column: 1 / span 2; color: #8fa3c0; }
+.cf-scene-item-count { color: #7f8ea8; }
+.cf-scene-player { padding: 8px 10px; }
+.cf-scene-player-title { font-weight: 600; margin-bottom: 6px; }
+.cf-scene-player-controls { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+.cf-scene-player-speed { display: flex; gap: 4px; margin-bottom: 8px; }
+.cf-scene-beats { list-style: none; margin: 0; padding: 0; }
+.cf-scene-beat {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    padding: 5px 6px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.cf-scene-beat:hover { background: #18202d; }
+.cf-scene-beat-active { border-color: #4f9cf9; background: #1a2434; }
+.cf-scene-beat-index { color: #7f8ea8; }
+.cf-scene-issues { padding: 8px 12px; border-top: 1px solid #2a3444; color: #f2b8b8; }
+.cf-scene-issue { margin-bottom: 4px; }
+
+/* Selected node / selected edge: its lines light up with it. React Flow puts the class on
+   the <g> wrapper while the colour is an inline style on the path, hence the descendant
+   selector and the !important (an inline stroke from model.js must not win here). */
+.react-flow__edge.cf-edge-related .react-flow__edge-path,
+.react-flow__edge.selected .react-flow__edge-path {
+    stroke: #ffd166 !important;
+    stroke-width: 3.2 !important;
+    filter: drop-shadow(0 0 5px rgba(255, 209, 102, 0.65));
+}
+.react-flow__edge.cf-edge-related,
+.react-flow__edge.selected {
+    z-index: 1;
+}
+/* A selected line must also stay readable when it is outside the current scene step. */
+.react-flow__edge.cf-edge-related.cf-scene-dim,
+.react-flow__edge.selected.cf-scene-dim {
+    opacity: 1;
+}
+
+/* Caption shown under the canvas while a scene plays. It wraps instead of squeezing its
+   children: a plain flex strip let a long CJK note shrink to min-content, so every character
+   became its own line (the reported "text turned vertical" smear at narrow widths). Short
+   items keep their intrinsic size, the note gets a readable line and clamps to two lines, and
+   the whole strip wraps inside the canvas — never over the right pane or the bottom dock. */
+.cf-scene-warn { color: #ffb86b; font-weight: 600; }
+.cf-scene-caption {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    row-gap: 6px;
+    width: min(94%, 1100px);
+    max-width: 94vw;
+    padding: 8px 14px;
+    border: 1px solid #33405a;
+    border-radius: 10px;
+    background: rgba(21, 27, 38, 0.94);
+    color: #c9d4e3;
+    font-size: 12px;
+    line-height: 1.5;
+    pointer-events: none;
+    z-index: 8;
+}
+/* Never shrink the short transport/step items; only the note may grow and wrap. */
+.cf-scene-caption > b,
+.cf-scene-caption > span,
+.cf-scene-caption > em,
+.cf-scene-caption > .cf-btn {
+    flex: 0 0 auto;
+    min-width: 0;
+}
+.cf-scene-caption > .cf-scene-step-title {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+/* The note keeps a readable measure; two lines are enough, the title shows the rest. */
+.cf-scene-caption > .cf-scene-note {
+    flex: 1 1 360px;
+    min-width: 220px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+}
+/* The strip itself stays click-through so it never blocks a pan; its transport buttons are
+   real targets (pause must pause, not fall through to the canvas). */
+.cf-scene-caption .cf-btn { pointer-events: auto; }
+.cf-scene-caption em { color: #7f8ea8; font-style: normal; }
+
+/* Beat edges: the current step's lines are bright at every moment (paused and playing);
+   while playing a real flow pair runs towards its target. Every other line recedes so the
+   step is unmistakable — an internal step legitimately has no bright line. */
+.react-flow__edge.cf-scene-edge .react-flow__edge-path {
+    stroke: #5ee1ff !important;
+    stroke-width: 3 !important;
+    filter: drop-shadow(0 0 5px rgba(94, 225, 255, 0.6));
+}
+.react-flow__edge.cf-scene-dim {
+    opacity: 0.14;
+}
+.react-flow__edge.cf-scene-dim .react-flow__edge-path {
+    filter: none;
+    stroke-width: 1.2 !important;
+}
+.cf-edge-label-dim {
+    opacity: 0.18;
+}
+.react-flow__edge.cf-scene-flow .react-flow__edge-path {
+    stroke-dasharray: 10 7;
+    animation: cf-scene-flow 0.9s linear infinite;
+}
+@keyframes cf-scene-flow {
+    to { stroke-dashoffset: -28; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .cf-scene-flow .react-flow__edge-path { animation: none; }
+}
+
+
+.cf-scene-issue-warn { color: #e6c07b; }
+.cf-scene-issue-error { color: #f2b8b8; }
+
+.cf-crash {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 24px;
+    color: #f2b8b8;
+    background: #0f141c;
+    font-size: 13px;
+}
+.cf-crash code {
+    max-width: 80%;
+    white-space: pre-wrap;
+    color: #ffd166;
+}
+
+
+.cf-scene-caption-warn { border-color: #e6c07b; }
+.cf-scene-level {
+    padding: 0 6px;
+    border-radius: 5px;
+    background: #1d2a3d;
+    color: #8fc3ff;
+    font-size: 11px;
+}
+
+
+.cf-scene-player-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.cf-scene-others {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid #2a3444;
+}
+.cf-scene-others-title {
+    color: #8fa3c0;
+    margin-bottom: 4px;
+}
+.cf-scene-item-mini {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 3px;
+}
+
+
+.cf-card-dim.cf-card-selected { opacity: 1; }
+
+
+/* Edge labels for the custom channel edge (built-in labels are not rendered there). */
+/* Edge labels: one overlay layer for the whole canvas (no built-in React Flow labels).
+   The box mirrors LABEL_PAD / LABEL_HEIGHT in labels.js so tests and pixels agree. */
+.cf-edge-label {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    box-sizing: border-box;
+    height: 18px;
+    line-height: 16px;
+    padding: 0 6px;
+    border: 1px solid #33405a;
+    border-radius: 4px;
+    background: rgba(21, 27, 38, 0.94);
+    color: #c9d4e3;
+    font-size: 11px;
+    pointer-events: none;
+    user-select: none;
+    white-space: nowrap;
+}
+.cf-edge-label-bundle {
+    border-color: #6b5a9a;
+    color: #d9c8ff;
+    font-weight: 600;
+}
+.cf-error-sticky {
+    position: relative;
+    margin: 6px 10px;
+}
+.cf-flow-dash {
+    animation: cf-flow-dash 0.9s linear infinite;
+}
+@keyframes cf-flow-dash {
+    to { stroke-dashoffset: -28; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .cf-flow-dash { animation: none; }
+}
+
+
+/* Header search: type a function name, pick it, the node is selected + framed. */
+.cf-search {
+    position: relative;
+    margin-left: 12px;
+    width: 220px;
+    flex: 0 0 auto;
+}
+.cf-search-input {
+    width: 100%;
+    height: 26px;
+    padding: 0 8px;
+    border: 1px solid #33405a;
+    border-radius: 6px;
+    background: #101722;
+    color: #c9d4e3;
+    font-size: 12px;
+    outline: none;
+}
+.cf-search-input:focus { border-color: #4f9cf9; }
+.cf-search-results {
+    position: absolute;
+    z-index: 30;
+    top: 30px;
+    left: 0;
+    right: 0;
+    max-height: 320px;
+    overflow: auto;
+    margin: 0;
+    padding: 4px;
+    list-style: none;
+    border: 1px solid #33405a;
+    border-radius: 8px;
+    background: #121823;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+.cf-search-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #c9d4e3;
+    text-align: left;
+    cursor: pointer;
+}
+.cf-search-item-active, .cf-search-item:hover { background: #1a2434; }
+.cf-search-label { font-size: 12px; }
+.cf-search-where { font-size: 11px; color: #7f8ea8; }
+.cf-search-empty {
+    position: absolute;
+    z-index: 30;
+    top: 30px;
+    left: 0;
+    right: 0;
+    padding: 8px 10px;
+    border: 1px solid #33405a;
+    border-radius: 8px;
+    background: #121823;
+    color: #8fa3c0;
+    font-size: 12px;
+}
+
+
+/* L3 whole view: module column cards (整体 → 模块 → 构件). */
+.cf-module {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    border: 1px solid #33405a;
+    border-top: 3px solid var(--cf-accent, #4f9cf9);
+    border-radius: 10px;
+    background: #151b26;
+    color: #c9d4e3;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+.cf-module-selected {
+    border-color: #4f9cf9;
+    box-shadow: 0 0 0 1px #4f9cf9;
+}
+.cf-module-dim { opacity: 0.24; }
+.cf-module-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px 6px;
+    border-bottom: 1px solid #2a3444;
+}
+.cf-module-title { font-size: 13px; font-weight: 600; }
+.cf-module-total { font-size: 11px; color: #7f8ea8; }
+.cf-module-desc {
+    padding: 6px 12px;
+    color: #8fa3c0;
+    font-size: 11px;
+    line-height: 1.4;
+}
+.cf-module-components {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 6px 10px;
+    overflow: auto;
+}
+.cf-module-component {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 3px 8px;
+    border: 1px solid #2a3444;
+    border-radius: 6px;
+    background: #1a2230;
+    font-size: 11px;
+}
+.cf-module-component-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.cf-module-component-count { color: #7f8ea8; }
+.cf-module-empty { color: #7f8ea8; font-size: 11px; padding: 4px 8px; }
+.cf-module-foot {
+    padding: 4px 12px;
+    border-top: 1px solid #2a3444;
+    color: #7f8ea8;
+    font-size: 10px;
+}
+
+
+/* --- step projection (viewProject -> Mermaid, rendered by the host) ----------------- */
+.cf-scene-project {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px 8px;
+    border-bottom: 1px solid #1d2430;
+}
+.cf-scene-open {
+    border-color: #4f9cf9;
+    background: #1b2a41;
+    color: #dbe8ff;
+    font-weight: 600;
+}
+.cf-scene-open:hover { background: #23395a; border-color: #7fb8ff; }
+.cf-scene-view-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border-bottom: 1px solid #1d2430;
+    font-size: 11px;
+    color: #c9d4e3;
+}
+.cf-scene-view-head b {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+}
+.cf-scene-view-kind {
+    color: #6d7d93;
+    font-size: 10px;
+    text-transform: uppercase;
+}
+.cf-scene-view-text {
+    margin: 0;
+    padding: 8px 10px;
+    max-height: 260px;
+    overflow: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    line-height: 1.5;
+    color: #9fb0c6;
+    white-space: pre;
+}
+.cf-scene-view-issue {
+    padding: 3px 8px;
+    font-size: 10px;
+    color: #d8a657;
+    border-top: 1px solid #1d2430;
+}
+.cf-scene-view-issue-error {
+    color: #e06c75;
+}
+
+/* ------------------------------------------------------- floating canvas toolbar */
+/* ---- projection drawer: inline SVG (viewRender.jsx) ---- */
+
+.cf-scene-view {
+    position: fixed;
+    /* Center on the canvas column, not the viewport: the right panel is 320px wide and
+       must stay clickable (change dressing / pause / interval). */
+    left: calc((100% - 320px) / 2);
+    top: 48px;
+    transform: translateX(-50%);
+    margin: 0;
+    width: min(760px, calc(100% - 320px - 48px));
+    max-height: 68vh;
+    overflow: auto;
+    padding: 10px 12px 12px;
+    background: #111823;
+    border: 1px solid #2b3648;
+    border-radius: 10px;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+    z-index: 45;
+}
+.cf-scene-view-tabs {
+    display: inline-flex;
+    gap: 4px;
+}
+
+.cf-scene-view-figure {
+    margin-top: 6px;
+    padding: 8px;
+    border: 1px solid #243040;
+    border-radius: 8px;
+    background: #0f141c;
+    max-height: 46vh;
+    overflow: auto;
+}
+
+.cf-view-svg {
+    display: block;
+    /* Natural size: a small spec must not be blown up to the window width, and a
+       wide one scrolls instead of shrinking its labels into pixels. */
+    width: auto;
+    max-width: none;
+    height: auto;
+    font-family: inherit;
+}
+
+.cf-view-canvas {
+    display: inline-block;
+}
+
+.cf-view-lane > rect:first-child {
+    fill: rgba(79, 156, 249, 0.06);
+    stroke: #243040;
+}
+
+.cf-view-lane text {
+    fill: #93a4bd;
+    font-size: 11px;
+}
+
+.cf-view-node rect {
+    fill: #151b26;
+    stroke: #2b3648;
+}
+
+.cf-view-node-link {
+    cursor: pointer;
+}
+
+.cf-view-node-link:hover rect {
+    stroke: #4f9cf9;
+}
+
+.cf-view-node text {
+    fill: #e6edf3;
+    font-size: 12px;
+}
+
+.cf-view-node-bar {
+    stroke: none;
+}
+
+.cf-view-edge path {
+    fill: none;
+    stroke: #4f9cf9;
+    stroke-width: 1.4;
+    opacity: 0.85;
+}
+
+.cf-view-edge text {
+    fill: #93a4bd;
+    font-size: 10px;
+}
+
+.cf-view-arrow-head {
+    fill: #4f9cf9;
+}
+
+.cf-view-life {
+    stroke: #2b3648;
+    stroke-dasharray: 4 4;
+}
+
+.cf-view-empty {
+    padding: 10px;
+    color: #93a4bd;
+    font-size: 12px;
+}
+
+/* ---------- authored diagram dock (views.yaml): bottom, in flow, never an overlay ----------
+   UX3 replaced the floating window with a dock; UX4 moved it from the left column to the
+   bottom edge, because a diagram wants width. `.cf-app` is a flex column, the dock is the
+   child after `.cf-body`, so opening a picture shortens the board instead of covering it. */
+.cf-bottom-dock {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 auto;
+    min-width: 0;
+    min-height: 0;
+    /* JS (dockLayout.dockPlan) reserves the top bar + the 240px canvas floor; this is only
+       the stylesheet backstop so a stale inline height can never exceed 60vh. */
+    max-height: 60vh;
+    background: #111823;
+    border-top: 1px solid #2b3648;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+.cf-bottom-dock-collapsed {
+    height: 36px;
+    max-height: 36px;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 0 8px;
+}
+.cf-dock-expand { letter-spacing: 2px; }
+.cf-dock-expand:disabled { opacity: 0.45; cursor: not-allowed; }
+.cf-dock-head { cursor: default; flex-wrap: wrap; row-gap: 4px; }
+.cf-bottom-dock .cf-view-title { max-width: 320px; }
+.cf-bottom-dock .cf-view-tabs { flex-wrap: wrap; row-gap: 4px; }
+.cf-dock-resizer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 7px;
+    cursor: row-resize;
+    z-index: 6;
+    background: transparent;
+}
+.cf-dock-resizer:hover { background: linear-gradient(0deg, rgba(74, 163, 255, 0), rgba(74, 163, 255, 0.35)); }
+.cf-dock-resizer:focus-visible { outline: 1px solid #4aa3ff; outline-offset: -1px; }
+body.cf-dock-dragging { cursor: row-resize; user-select: none; }
+body.cf-dock-dragging * { cursor: row-resize !important; }
+.cf-bottom-dock .cf-view-body { overscroll-behavior: contain; }
+.cf-view-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    background: #16202e;
+    border-bottom: 1px solid #243044;
+    cursor: default;
+    user-select: none;
+    flex: 0 0 auto;
+}
+.cf-view-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #e2e8f0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 220px;
+}
+.cf-view-level,
+.cf-view-kind-badge {
+    font-size: 10px;
+    color: #93a4bd;
+    border: 1px solid #2b3648;
+    border-radius: 999px;
+    padding: 0 6px;
+    flex: 0 0 auto;
+}
+.cf-view-head-gap { flex: 1 1 auto; }
+.cf-view-head .cf-btn { flex: 0 0 auto; }
+.cf-view-tabs {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    row-gap: 4px;
+    gap: 4px;
+    padding: 4px 8px;
+    border-bottom: 1px solid #1d2838;
+    flex: 0 0 auto;
+}
+.cf-view-hint { margin-left: auto; font-size: 10px; color: #7c8ba3; }
+.cf-view-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    padding: 8px;
+}
+.cf-view-body .cf-scene-view-text { margin: 0; }
+.cf-view-empty { color: #7c8ba3; font-size: 12px; padding: 18px; }
+.cf-view-issues {
+    flex: 0 0 auto;
+    max-height: 88px;
+    overflow: auto;
+    border-top: 1px solid #1d2838;
+    padding: 4px 8px;
+    font-size: 11px;
+    color: #93a4bd;
+}
+.cf-view-issue-error { color: #f87171; }
+.cf-view-node-dim { opacity: 0.25; }
+.cf-view-edge-dim { opacity: 0.18; }
+
+/* ---- host connection guard: an empty board is a symptom, not a state ---- */
+.cf-conn-lost {
+    position: absolute;
+    left: 50%;
+    top: 42%;
+    transform: translate(-50%, -50%);
+    z-index: 70;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 320px;
+    max-width: 420px;
+    padding: 16px 18px;
+    border-radius: 10px;
+    border: 1px solid #3b4658;
+    background: #141b26;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+    color: #c9d3e3;
+    font-size: 12px;
+}
+.cf-conn-lost b {
+    color: #e8eefb;
+    font-size: 13px;
+}
+.cf-conn-lost span {
+    color: #8b95a7;
+    line-height: 1.5;
+}
+.cf-conn-lost-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+/* Scene timeline. One row per occurrence, including repeated calls. */
+.cf-message rect { fill: #839ec70a; }
+.cf-message:nth-child(even) rect { fill: #839ec715; }
+.cf-message[role=button] { cursor:pointer; outline:none; }
+.cf-message[role=button]:is(:hover,:focus-visible) rect { stroke:#6baff7; }
+.cf-message text { font-size:12px; fill:#ced9ea; }
+.cf-message text:first-of-type { font-family:var(--cf-mono); fill:#83a2cc; }
+.cf-message circle { fill:#72b4ff; }
+.cf-message[aria-current=step] rect { fill:#20446a; stroke:#609de6; }
+.cf-message[aria-current=step] text { fill:#fff; font-weight:600; }
+.cf-message[aria-current=step] path { stroke:#80c6ff; stroke-width:2.5; }
+
+/* Keep module boundaries legible in both the workbench and the dock. */
+.cf-framework { display:grid; gap:12px; font:13px/1.5 var(--cf-font); color:var(--cf-fg); }
+.cf-view-canvas .cf-framework { width:min(1120px,94vw); padding:12px; box-sizing:border-box; }
+.cf-tier { display:grid; grid-template-columns:clamp(90px,12%,155px) 1fr;
+    border-radius:9px; background:color-mix(in srgb,var(--tone) 7%,var(--cf-bg));
+    border:1px solid color-mix(in srgb,var(--tone) 24%,var(--cf-bg)); }
+.cf-tier h3 { display:flex; flex-direction:column; padding:14px; font-size:13px; gap:5px; margin:0; }
+.cf-tier h3 small { color:var(--tone); font:600 12px var(--cf-mono); }
+.cf-modules { display:grid; gap:10px; padding:10px; grid-template-columns:repeat(auto-fit,minmax(min(198px,100%),1fr)); }
+.cf-framework .cf-modules button { background:var(--cf-panel); border:1px solid var(--cf-border); border-top:3px solid var(--tone);
+    padding:11px 14px; display:flex; flex-direction:column; gap:6px; font:inherit; text-align:left; cursor:pointer;
+    border-radius:7px; color:var(--cf-fg); overflow-wrap:anywhere; }
+.cf-framework .cf-modules button[data-near=true] { border-color:color-mix(in srgb,var(--tone) 60%,var(--cf-border)); }
+.cf-framework .cf-modules button:is(:hover,:focus-visible,[aria-pressed=true]) {
+    box-shadow:0 0 0 2px var(--tone); background:color-mix(in srgb,var(--tone) 14%,var(--cf-panel)); }
+.cf-modules strong { font-size:14px; }
+.cf-modules span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:12px; }
+.cf-modules small { color:var(--cf-fg-dim); font-size:11px; }
+.cf-tier-info { padding:12px; border:1px solid var(--cf-border); background:var(--cf-panel); border-radius:8px;
+    display:grid; gap:9px; }
+.cf-tier-info button { font:inherit; font-size:12px; color:var(--cf-fg); cursor:pointer; background:var(--cf-bg);
+    border:1px solid var(--cf-border); padding:5px 8px; border-radius:5px; }
+.cf-tier-info button:hover { border-color:var(--cf-accent); }
+@media(max-width:640px) { .cf-tier { grid-template-columns:1fr; } .cf-tier h3 { flex-direction:row; padding:10px 12px 0; } }
+
+.cf-right[data-closed=true] { flex-basis:36px; width:36px; }
+.cf-right[data-closed=true] .cf-right-body { display:none; }
+.cf-right[data-closed=true] .cf-right-tabs { flex-direction:column; padding:5px; }
+.cf-right[data-closed=true] .cf-tab { writing-mode:vertical-rl; padding:10px 4px; letter-spacing:3px; }
+.cf-side-switch { padding:0 6px; font-size:17px; }
+.cf-scene-find { display:flex; padding:5px 9px; gap:5px; }
+.cf-scene-find input { flex:1; min-width:0; background:#101621; border:1px solid #354661; border-radius:6px; padding:7px; color:#d6e4f8; }
+.cf-scene-list > li { margin:0 2px 9px; }
+.cf-scene-list .cf-scene-item { grid-template-columns:1fr; margin:0; gap:4px; border-radius:8px 8px 0 0; }
+.cf-scene-list .cf-scene-item-sub { grid-column:1; }
+.cf-scene-list .cf-scene-item-title::before { content:'▶'; font-size:10px; margin-right:8px; color:#79b8ff; }
+.cf-scene-preview { display:grid; border:1px solid #33405a; border-top:0; border-radius:0 0 8px 8px; }
+.cf-frame-jump,.cf-scene-preview button { color:#8ec3ff; font:inherit; border:none; background:transparent;
+    cursor:pointer; text-align:left; overflow-wrap:anywhere; }
+.cf-scene-preview button { padding:6px 10px; }
+.cf-frame-jump:hover,.cf-scene-preview button:hover { color:white; background:#1a304d; }
+.cf-frame-jump { flex:1; min-width:0; font-weight:600; }
+.cf-scene-player { min-height:0; display:flex; flex-direction:column; }
+.cf-scene-player > * { flex:none; }
+.cf-scene-player .cf-scene-beats { flex:1 1 auto; overflow:auto; min-height:92px; }
+.cf-scene-meter { width:100%; height:4px; accent-color:#65afff; margin:6px 0; }
+.cf-scene-beat-title { overflow-wrap:anywhere; min-width:0; }
+.cf-scene-player .cf-scene-others { max-height:18vh; overflow:auto; }
+
+.cf-scene-frame-head { display:flex; align-items:center; gap:8px; margin:9px 0 5px; }
+.cf-scene-frame-level,.cf-scene-frame-count,.cf-scene-beat-meta { font-size:11px; color:#9daec7; white-space:nowrap; }
+.cf-scene-frame-steps { list-style:none; margin:0; padding:0; }
+.cf-scene-beat { align-items:center; padding:8px; }
+.cf-scene-beat-title { flex:1; line-height:1.5; }
+.cf-scene-beat-index { min-width:16px; text-align:center; font:12px var(--cf-mono); }
+.cf-scene-kind { font-size:10px; padding:2px 5px; border-radius:4px; color:#95bcff; background:#233453; white-space:nowrap; }
+.cf-scene-kind-internal { color:#78debc; background:#143c38; }
+.cf-scene-meter { appearance:none; border:0; }
+.cf-scene-meter::-webkit-progress-bar { background:#293749; border-radius:4px; }
+.cf-scene-meter::-webkit-progress-value { background:#65afff; border-radius:4px; }
+.cf-scene-player-sub { margin:0 0 10px; color:#98a9c2; }
+.cf-scene-player-speed { align-items:center; margin:8px 0; color:#a6b5ce; }
+.cf-scene-speed-input { width:54px; background:#101621; border:1px solid #354661; border-radius:4px; padding:4px; color:inherit; }
+.cf-scene-speed-note { margin-left:auto; }
+.cf-scene-player .cf-scene-project { padding:5px 0; }
+.cf-scene-player .cf-btn { min-height:25px; }
+.cf-view-canvas:has(.cf-message) { display:block; width:fit-content; margin:auto; }
+.cf-view-svg:has(.cf-message) .cf-view-node-dim { opacity:.68; }
+.cf-scene-list .cf-scene-item-title,.cf-scene-player-title span { overflow-wrap:anywhere; min-width:0; }
+.cf-scene-hint { line-height:1.55; }
+
+/* Scene authoring stays beside the selectable canvas. */
+.cf-compose { overflow:hidden; }
+.cf-compose fieldset { display:flex; flex-direction:column; gap:12px; margin:0; padding:12px; border:none; min-width:0;
+    min-height:0; overflow:auto; }
+.cf-compose fieldset > * { flex:none; min-width:0; }
+.cf-compose label { display:grid; gap:4px; color:#a9bad2; }
+.cf-compose :is(input,textarea) { padding:7px 9px; border-radius:5px; color:#e2ecfb; background:#0e141e; width:100%;
+    font:inherit; box-sizing:border-box; border:1px solid #33435c; resize:vertical; }
+.cf-compose .cf-btn { overflow-wrap:anywhere; white-space:normal; min-height:26px; }
+.cf-compose-pick,.cf-compose-step { display:grid; gap:7px; padding:10px; border-radius:8px; border:1px solid #334761;
+    background:#182337; overflow-wrap:anywhere; }
+.cf-compose-pick { position:sticky; top:0; z-index:1; background:#142a2d; border-color:#24625c; max-height:175px; overflow:auto; }
+.cf-compose-pick b { color:#86d7be; }
+.cf-compose-title { display:flex; align-items:baseline; gap:8px; text-align:left; color:inherit;
+    padding:0; cursor:pointer; border:0; background:none; font:inherit; overflow-wrap:anywhere; }
+.cf-compose-title span { flex:none; color:#81baff; font-family:var(--cf-mono); }
+.cf-compose-step:has([aria-expanded=true]) { border-color:#578dd2; }
+.cf-compose footer { margin-top:auto; padding:12px; border-top:1px solid #33435c; display:grid; gap:8px; }
+.cf-compose footer small,.cf-compose-step small { line-height:1.5; font-size:11px; color:#99afc9; }
+.cf-compose [role=status] { color:#ffd793; overflow-wrap:anywhere; max-height:15vh; overflow:auto; }
+.cf-scene-project { flex-wrap:wrap; }
+
+.wk-derive { padding:14px; background:var(--cf-bg); border:1px solid var(--cf-border); border-radius:9px; }
+.wk-derive .wk-premise { border-left:3px solid #45bcac; padding:4px 12px; }
+.wk-derive ol { padding:0; margin:0; list-style:none; }
+.wk-derive li + li::before { content:'↓'; display:block; margin:0 0 0 18px; color:var(--cf-fg-dim); }
+.cf-work .wk-derive li button { display:flex; align-items:center; gap:10px; width:100%; padding:10px;
+    text-align:left; background:var(--cf-panel); }
+.wk-derive li button span { color:var(--cf-fg-dim); font:12px var(--cf-mono); }
+.cf-work .wk-derive li button[aria-current=step] { border-color:var(--cf-accent);
+    background:color-mix(in srgb,var(--cf-accent) 15%, var(--cf-panel)); }
+.wk-derive code { white-space:pre-wrap; overflow-wrap:anywhere; }
+.cf-beat-ask { display:flex; gap:6px; margin-bottom:5px; }
+.cf-beat-ask select { flex:1; min-width:0; background:#131b29; color:inherit; border:1px solid #344962; border-radius:4px; }
+
+.wk-board g[role=button] { cursor:pointer; }
+.wk-board g[aria-pressed=true] { color:#ffce70; }
+.wk-board g[aria-pressed=true] text { fill:currentColor; }
+
+.cf-manual summary { cursor:pointer; color:var(--cf-fg-dim); font-size:12px; }
+.cf-manual[open] > * + * { margin-top:12px; }
+.cf-description { white-space:pre-wrap; line-height:1.6; margin:0; }
+.cf-form :is(strong, .cf-description, .cf-btn) { white-space:normal; overflow-wrap:anywhere; }
+.cf-chat-status { position:absolute; z-index:12; bottom:12px; left:12px; display:flex; align-items:center; gap:12px;
+    padding:5px 10px; background:var(--cf-panel); border:1px solid var(--cf-border); border-radius:7px;
+    font:12px/1.55 var(--cf-font); color:var(--cf-fg); overflow-wrap:anywhere; max-width:min(480px,85vw); }
+.cf-body:has(> .cf-chat-status) .cf-scene-caption { bottom:64px; }
+.cf-chat-status button { color:var(--cf-accent); font:inherit; border:none; background:transparent; cursor:pointer; flex:none; }
+.cf-chat-status[role=alert] { border-color:#ca944a; }
+.wk-card-pane .wk-decision { position:sticky; bottom:0; padding:10px 0; background:var(--cf-panel); }
+.wk-card-pane .wk-box { white-space:pre-wrap; }
+.wk-card-pane .wk-box .wk-field { grid-template-columns:1fr; }
+
+/* Project architecture. A fixed grid keeps the same module under the pointer
+   when a relation or step is selected. Narrow editor columns scroll locally. */
+.arch-scroll {
+    flex:none; border-block:1px solid var(--cf-border); overflow:auto;
+    max-height:max(240px,calc(100vh - 250px));
+    background:radial-gradient(color-mix(in srgb,var(--cf-fg-dim) 20%,transparent) .8px,transparent 1px) center/16px 16px;
+}
+.arch-board { position:relative; margin:auto; }
+.arch-region {
+    position:absolute; pointer-events:none; border-radius:14px;
+    background:color-mix(in srgb,var(--tone) 5%,var(--cf-panel));
+    border:1px dashed color-mix(in srgb,var(--tone) 65%,var(--cf-border));
+}
+.arch-wires { position:absolute; inset:0; pointer-events:none; overflow:visible; }
+.arch-wires g { stroke:var(--cf-fg-dim); fill:none; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.arch-wires .arch-hit { pointer-events:stroke; cursor:pointer; stroke:transparent; stroke-width:16; }
+.arch-wires g:is(:hover,[data-lit=true]) { stroke:var(--cf-accent); stroke-width:2.6; }
+.arch-board [data-muted=true]:not(:hover,:focus-visible) { opacity:.42; }
+.cf-work button.arch-module {
+    display:flex; position:absolute; flex-direction:column; justify-content:center; align-items:center;
+    gap:3px; padding:4px 8px; border-radius:9px; background:color-mix(in srgb,var(--tone) 5%,var(--cf-panel));
+    border-color:color-mix(in srgb,var(--tone) 52%,var(--cf-border));
+}
+.cf-work button.arch-module:is(:hover,[aria-pressed=true]) {
+    border-color:var(--cf-accent); box-shadow:0 0 0 1.5px var(--cf-accent);
+    background:color-mix(in srgb,var(--cf-accent) 12%,var(--cf-panel));
+}
+.arch-module small { display:flex; align-items:center; gap:6px; max-width:100%; }
+.arch-module small::before { content:""; width:7px; height:7px; background:var(--tone); border-radius:2px; flex:none; }
+.arch-module strong,.arch-module span { max-width:100%; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.cf-work main:has(.arch-overview) { scrollbar-gutter:stable; }
+.arch-overview { container-type:inline-size; }
+@container (max-width:700px) {
+    .cf-work button.arch-module strong { font-size:13px; }
+    .cf-work button.arch-module span,.cf-work button.arch-module small { font-size:11px; }
+    .cf-work button.arch-module { padding-inline:4px; }
+}
+.arch-module strong { flex-shrink:0; font-size:15px; line-height:1.35; }
+.arch-module span { font-size:12px; color:var(--cf-fg-dim); }
+.arch-module small { overflow:hidden; white-space:nowrap; flex-shrink:0; }
+.cf-work button.arch-edge {
+    position:absolute; transform:translate(-50%,-50%); font-size:11px; line-height:18px; max-width:88px;
+    padding:1px 4px; white-space:nowrap; text-overflow:ellipsis; overflow:hidden;
+    background:var(--cf-bg); color:var(--cf-fg); border:1px solid var(--cf-border);
+}
+.arch-edge sup { margin-left:2px; vertical-align:baseline; color:var(--cf-fg-dim); }
+.cf-work button.arch-edge[data-lit=true] { border-color:var(--cf-accent); font-weight:600; }
+.arch-components { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:12px; }
+.arch-components section { background:var(--cf-panel); border:1px solid var(--cf-border); border-radius:8px; padding:14px; }
+.arch-components button { text-align:left; }
+.arch-components button small { display:block; font-family:var(--cf-mono); }

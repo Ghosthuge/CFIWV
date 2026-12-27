@@ -1,0 +1,1093 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>CFIWV · 架构全景交互原型</title>
+<style>html{color-scheme:light dark}body{max-width:1120px;margin:3vw auto;padding:0 12px}button{cursor:pointer}button:disabled{cursor:default}</style>
+</head>
+<body>
+<div id="cw-atlas" lang="zh-CN" aria-label="CFIWV 架构画布">
+  <header></header>
+  <section class="at-main"></section>
+  <section class="at-info" aria-live="polite"></section>
+</div>
+<style>
+#cw-atlas{--paper:light-dark(#fff,#20232a);--bg:light-dark(#f8fafc,#191c22);--ink:light-dark(#1d293a,#edf2fa);--mut:light-dark(#53647c,#b0bdcf);--rule:light-dark(#d9e0e9,#394353);--wire:light-dark(#61758e,#94a7bf);--blue:light-dark(#205cc1,#8ab7ff);--teal:light-dark(#08766e,#57d9c2);--ochre:light-dark(#a15012,#ffb76a);--dot:light-dark(#dfe6ee,#303844);--tone:var(--blue);font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--paper);border:1px solid var(--rule);border-radius:12px;container-type:inline-size;isolation:isolate}
+#cw-atlas *{box-sizing:border-box}
+#cw-atlas button{appearance:none;margin:0;min-width:0;border:1px solid transparent;background:transparent;color:inherit;font:inherit;padding:0;border-radius:6px;overflow-wrap:anywhere}
+#cw-atlas button:hover{color:var(--blue);background:color-mix(in srgb,var(--blue) 6%,var(--paper));border-color:var(--blue)}
+#cw-atlas header,#cw-atlas .at-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#cw-atlas header{padding:11px 16px;border-bottom:1px solid var(--rule);padding-right:88px;min-height:54px}
+#cw-atlas .at-logo{color:var(--blue);display:flex;align-items:center;gap:6px;letter-spacing:1px;font-weight:650;margin-right:5px}
+#cw-atlas svg{display:block;flex-shrink:0}
+#cw-atlas .at-sp{flex:1}
+#cw-atlas .at-small,#cw-atlas small{font-size:12px;color:var(--mut)}
+#cw-atlas .at-crumb{font-size:13px;padding:3px}
+#cw-atlas .at-go{font-size:13px;font-weight:500;border:1px solid var(--rule);padding:5px 10px;display:inline-flex;align-items:center;justify-content:center;gap:5px;background:var(--paper)}
+#cw-atlas .at-go[aria-pressed=true],#cw-atlas .at-primary{color:var(--blue);border-color:color-mix(in srgb,var(--blue) 40%,var(--rule));background:color-mix(in srgb,var(--blue) 7%,var(--paper))}
+#cw-atlas .at-main{background:radial-gradient(var(--dot) .75px,transparent 1px) center/15px 15px,var(--bg);padding:16px 18px 0}
+#cw-atlas .at-title{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
+#cw-atlas h2,#cw-atlas h3{font:inherit;font-weight:650;margin:0;letter-spacing:.1px}
+#cw-atlas h2{font-size:17px}
+#cw-atlas h3{font-size:15px}
+#cw-atlas .at-legend{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--mut)}
+#cw-atlas .at-line{width:22px;border-top:1.5px solid var(--wire);position:relative;margin-right:1px}
+#cw-atlas .at-line:after{content:'';position:absolute;right:0;top:-4px;width:6px;height:6px;border-top:1.5px solid var(--wire);border-right:1.5px solid var(--wire);transform:rotate(45deg)}
+#cw-atlas .at-dash{border-top-style:dashed}
+#cw-atlas .at-board{height:476px;position:relative;--side:24%;--core:31%;--roof:90px;--top:190px;--base:333px;--h:84px}
+#cw-atlas .at-bound{position:absolute;left:calc(50% - var(--core)/2 - 12px);width:calc(var(--core) + 24px);top:calc(var(--top) - 32px);height:calc(var(--base) - var(--top) + var(--h) + 44px);background:color-mix(in srgb,var(--teal) 5%,var(--paper));border:1px dashed color-mix(in srgb,var(--teal) 55%,var(--rule));border-radius:12px;color:var(--teal);font-weight:600;text-align:center;font-size:12px;line-height:31px;letter-spacing:.5px}
+#cw-atlas .at-block{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:6px;width:var(--side);height:var(--roof);top:14px;border:1px solid color-mix(in srgb,var(--tone) 36%,var(--rule));background:var(--paper);border-radius:9px;box-shadow:0 2px 3px color-mix(in srgb,var(--ink) 5%,transparent);transition:opacity .14s}
+#cw-atlas .at-block .at-name{display:flex;gap:7px;align-items:center;justify-content:center;flex-wrap:wrap;font-weight:600;font-size:15px;line-height:1.3}
+#cw-atlas .at-block svg{color:var(--tone)}
+#cw-atlas .at-block[data-key=lang],#cw-atlas .at-block[data-key=render],#cw-atlas .at-block[data-key=facts]{--tone:var(--mut)}
+#cw-atlas .at-block[data-key=canvas],#cw-atlas .at-block[data-key=design],#cw-atlas .at-block[data-key=render]{left:calc(50% - var(--core)/2);width:var(--core)}
+#cw-atlas .at-block[data-key=facts],#cw-atlas .at-block[data-key=cli]{right:0}
+#cw-atlas .at-block[data-key=canvas],#cw-atlas .at-block[data-key=design]{top:var(--top);height:var(--h);--tone:var(--teal)}
+#cw-atlas .at-block[data-key=design]{top:var(--base)}
+#cw-atlas .at-block[data-key=host],#cw-atlas .at-block[data-key=cli]{top:var(--top);height:calc(var(--base) - var(--top) + var(--h));background:color-mix(in srgb,var(--blue) 4%,var(--paper));gap:8px}
+#cw-atlas .at-role{font-size:11px;font-weight:650;color:var(--blue);letter-spacing:1.4px}
+#cw-atlas .at-items{border-top:1px solid var(--rule);margin-top:5px;padding-top:10px;display:grid;gap:7px;width:88%;font-size:13px}
+#cw-atlas .at-block[aria-pressed=true]{box-shadow:0 0 0 2px var(--tone);border-color:var(--paper);background:color-mix(in srgb,var(--tone) 8%,var(--paper))}
+#cw-atlas .at-block:hover{border-color:var(--tone);color:var(--ink)}
+#cw-atlas .at-wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#cw-atlas .at-tag{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:500;color:var(--mut);background:var(--bg);padding:1px 4px;line-height:1.35;white-space:nowrap;border-radius:4px}
+#cw-atlas .at-tag[aria-pressed=true],#cw-atlas .at-tag.at-live{font-weight:650;color:var(--blue);border-color:color-mix(in srgb,var(--blue) 25%,var(--rule));background:var(--paper)}
+#cw-atlas .at-dim{opacity:.42}
+#cw-atlas .at-dim:hover{opacity:1}
+#cw-atlas .at-info{border-top:1px solid var(--rule);padding:13px 18px 16px;min-height:107px}
+#cw-atlas .at-text{margin:7px 0 0;font-size:13px;line-height:1.65;color:var(--mut);overflow-wrap:anywhere}
+#cw-atlas .at-code{font:12px/1.6 Consolas,monospace;overflow-wrap:anywhere;color:var(--teal)}
+#cw-atlas .at-src{margin-top:8px;border-radius:5px;background:var(--bg);border:1px solid var(--rule);padding:8px 10px}
+#cw-atlas .at-src code{font:12px/1.5 Consolas,monospace;color:var(--ink);display:block;white-space:pre-wrap;overflow-wrap:anywhere}
+#cw-atlas .at-jump{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:9px 6px;margin-top:5px;width:100%;text-align:left;border-top:1px solid var(--rule);gap:3px 12px;align-items:center;font-size:13px}
+#cw-atlas .at-jump small{text-align:right;overflow-wrap:anywhere}
+#cw-atlas .at-jump[aria-pressed=true]{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 6%,var(--paper))}
+#cw-atlas .at-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:14px;padding:15px 0 20px}
+#cw-atlas .at-unit{background:var(--paper);border:1px solid var(--rule);border-radius:9px;padding:14px;min-width:0}
+#cw-atlas .at-unit h3{color:var(--teal);font-size:14px}
+#cw-atlas .at-unit .at-jump{display:flex;flex-direction:column;align-items:start}
+#cw-atlas .at-steps{display:flex;gap:5px;margin:9px 0 0;align-items:center;flex-wrap:wrap}
+#cw-atlas .at-steps button{padding:4px 8px;font-size:12px;border-color:var(--rule)}
+#cw-atlas .at-steps button[aria-pressed=true]{font-weight:650;background:var(--blue);color:var(--paper);border-color:var(--blue)}
+#cw-atlas .at-steps button:disabled{opacity:.42}
+#cw-atlas .at-count{font:12px Consolas,monospace;color:var(--mut)}
+@container(max-width:740px){
+#cw-atlas .at-block .at-name{font-size:14px;gap:4px}
+#cw-atlas .at-block small{font-size:11px}
+#cw-atlas .at-tag{font-size:11px;padding:2px}
+#cw-atlas .at-main{padding:12px 10px 0}
+#cw-atlas .at-items{font-size:12px}
+}
+@container(max-width:570px){
+#cw-atlas header{padding:8px;gap:4px}
+#cw-atlas .at-board{--side:25%;--core:30%;--top:207px;--base:339px;--roof:94px;--h:85px;height:493px}
+#cw-atlas .at-block .at-name{font-size:13px;flex-direction:column;gap:6px;text-align:center}
+#cw-atlas .at-block small,#cw-atlas .at-logo span{display:none}
+#cw-atlas .at-items{font-size:11px;width:100%;gap:10px}
+#cw-atlas .at-info{padding:11px 10px}
+#cw-atlas .at-bound{left:calc(50% - var(--core)/2 - 6px);width:calc(var(--core) + 12px);letter-spacing:0;font-size:11px}
+#cw-atlas .at-title{gap:4px 9px}
+#cw-atlas h2{font-size:15px}
+#cw-atlas .at-tag{font-size:11px;padding:2px 1px}
+#cw-atlas .at-jump{display:flex;flex-direction:column;align-items:flex-start}
+#cw-atlas .at-jump small{text-align:left}
+#cw-atlas .at-go{font-size:12px;padding:5px 6px}
+#cw-atlas .at-role{font-size:10px;letter-spacing:0}
+}
+@container(max-width:455px){
+#cw-atlas .at-title .at-sp{display:none}
+#cw-atlas .at-title h2{width:100%}
+#cw-atlas .at-main{padding:9px 6px 0}
+#cw-atlas .at-block{padding:4px}
+#cw-atlas .at-items{letter-spacing:-.3px}
+}
+@media(pointer:coarse){
+#cw-atlas .at-go,#cw-atlas .at-crumb,#cw-atlas .at-steps button{min-height:44px;min-width:44px}
+#cw-atlas .at-tag:after{content:'';position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);min-width:44px;min-height:44px}
+}
+</style>
+<script type="module">
+const root=document.getElementById('cw-atlas');
+const {groups,nodes,edges,scene}=JSON.parse(document.getElementById('cw-atlas-data').textContent);
+const find=s=>root.querySelector(s), all=s=>[...root.querySelectorAll(s)];
+const bar=find('header'),main=find('.at-main'),info=find('.at-info');
+const safe=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const graphics={
+ brand:'M12 2 2 7l10 5 10-5-10-5ZM2 12l10 5 10-5M2 17l10 5 10-5',
+ lang:'m7 6-5 6 5 6m10-12 5 6-5 6M14 3l-4 18',
+ facts:'M3 4h6v5H3zM15 4h6v5h-6zM9 15h6v6H9zM6 9v3h12V9m-6 3v3',
+ render:'M3 3h18v14H3zM7 21h10M12 17v4M3 8h18M9 8v9',
+ host:'M3 4h18v16H3zM3 9h18M8 9v11M6 6.5h.1M9 6.5h.1',
+ cli:'M3 4h18v16H3zM7 9l3 3-3 3m6 0h4',
+ canvas:'M3 5h7v5H3zM14 14h7v5h-7zM10 7.5h7.5V14M3 14h7v5H3zM6.5 10v4',
+ design:'M12 2 4 5v6c0 5 3 9 8 11 5-2 8-6 8-11V5l-8-3Zm-4 9 3 3 5-5',
+ play:'M6 4v16l13-8Z',back:'m10 6-6 6 6 6M4 12h16',close:'m6 6 12 12M18 6 6 18',enter:'m9 5 7 7-7 7'
+};
+const icon=(k,size=19)=>'<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+graphics[k]+'"/></svg>';
+const meta={
+ lang:['语言适配','光标与文档 → 符号','语言适配','按文档选择适配器，将光标位置解析为规范符号。文档也能作为知识卡的来源。'],
+ render:['画布前端','Webview · 交互与展示','画布前端','接收宿主投递的模型，负责布局、布线和场景展示。前端不直接读取项目文件。'],
+ facts:['静态分析','C/C++ · 解析与建图','静态分析','从源码收集符号与调用证据，生成中间表示，供 CLI 起草节点和解释关系。'],
+ host:['VS Code 宿主','扩展与编辑器','VS Code','承接命令和代码选区，调用核心读写地图并向前端投递模型。','编辑器入口',['命令与诊断','选区接入','面板通信']],
+ cli:['CLI 与 Agent','终端与自动化','CLI','支持自动化校验、建图和导出。Agent 可借助 CLI 从画布选区读取相关上下文。','自动化入口',['查询与导出','架构编写','选区上下文']],
+ canvas:['画布模型','地图读写 · 分层投影','画布模型','扩展和 CLI 共用同一份 groups.yaml。这里合并分片、构建各层模型，并为场景和视图提供投影。'],
+ design:['设计与校验','结构检查 · 骨架生成','设计校验','根据设计约束生成目录和代码骨架，核对地图结构、源码定位与跨文件引用。']
+};
+const pair={
+ 'host-lang':['解析','解析光标和文档'],'host-render':['投递模型','向前端投递模型'],
+ 'canvas-render':['视图投影','向前端提供视图投影'],'cli-facts':['取证','查询静态事实'],
+ 'host-canvas':['读写','读取、修改和解释地图'],'cli-canvas':['投影','投影模块与解释现象'],
+ 'host-design':['诊断','校验地图文件'],'cli-design':['校验','校验与生成架构'],
+ 'design-canvas':['构建各层模型','读取地图并核对各层模型'],'host-cli':['选区上下文 · 本地文件','通过本地文件交接选区']
+};
+const keys=Object.keys(meta),pairs=Object.keys(pair);
+const label=k=>meta[k][0],rows=k=>groups[k].flatMap(g=>g.rows);
+const links=k=>edges.filter(([a,b])=>nodes[a].key+'-'+nodes[b].key===k);
+
+let sel='',unit='',node=-1,step=-1,compact=false,lastWidth=0;
+const btn=(op,txt,cls='at-go',extra='')=>'<button type="button" class="cursor-interaction '+cls+'" data-op="'+op+'" '+extra+'>'+txt+'</button>';
+const code=i=>'<div class="at-src"><span class="at-code">'+safe(nodes[i].loc)+'</span><code>'+safe(nodes[i].source)+'</code></div>';
+function top(){
+ bar.innerHTML='<div class="at-logo">'+icon('brand',21)+'<span>CFIWV</span></div>'+
+ (unit?btn('back',icon('back',15)+' 架构全景','at-go')+'<span class="at-small">/</span><b>'+label(unit)+'</b>':'<b>架构全景</b>')+
+ '<div class="at-sp"></div>'+(unit?'<small>构件与函数</small>':btn('scene',step>=0?icon('close',14)+' 退出场景':icon('play',14)+' 场景 · 打开画布','at-go','aria-label="切换打开画布场景" aria-pressed="'+(step>=0)+'"'));
+}
+function draw(){
+ const board=find('.at-board');
+ if(!board)return;
+ const width=board.clientWidth, mid=width/2;
+ const rect=k=>{const n=find('[data-key="'+k+'"]');return {x:n.offsetLeft+n.offsetWidth/2,t:n.offsetTop,b:n.offsetTop+n.offsetHeight,l:n.offsetLeft,r:n.offsetLeft+n.offsetWidth,w:n.offsetWidth}};
+ const a=rect('lang'),b=rect('render'),c=rect('facts'),h=rect('host'),f=rect('canvas'),d=rect('design'),q=rect('cli');
+ const join=a.b+25,low=h.b+32,side=h.x+h.w*.34,right=b.x+b.w*.31;
+ const paths={
+  'host-lang':[[[a.x,h.t],[a.x,a.b]],a.x,(a.b+h.t)/2],
+  'host-render':[[[side,h.t],[side,join],[b.x-b.w*.29,join],[b.x-b.w*.29,b.b]],(side+b.x-b.w*.29)/2,join],
+  'canvas-render':[[[right,f.t-32],[right,b.b]],right,(f.t-32+b.b)/2],
+  'cli-facts':[[[c.x,q.t],[c.x,c.b]],c.x,(c.b+q.t)/2],
+  'host-canvas':[[[h.r,f.t+42],[f.l,f.t+42]],(h.r+f.l)/2,f.t+26],
+  'cli-canvas':[[[q.l,f.t+42],[f.r,f.t+42]],(q.l+f.r)/2,f.t+26],
+  'host-design':[[[h.r,d.t+42],[d.l,d.t+42]],(h.r+d.l)/2,d.t+26],
+  'cli-design':[[[q.l,d.t+42],[d.r,d.t+42]],(q.l+d.r)/2,d.t+26],
+  'design-canvas':[[[mid,d.t],[mid,f.b]],mid,(f.b+d.t)/2],
+  'host-cli':[[[h.x,h.b],[h.x,low],[q.x,low],[q.x,q.b]],mid,low]
+ };
+ const current=step>=0?scene[step].ids.map(i=>nodes[i].key):[];
+ const chosen=step>=0?current.join('-'):sel;
+ const touch=k=>step>=0?current.includes(k):!sel||k===sel||sel.split('-').includes(k)||pairs.some(p=>p.split('-').includes(k)&&p.split('-').includes(sel));
+ all('.at-block').forEach(el=>{
+  const k=el.dataset.key;el.classList.toggle('at-dim',!touch(k));
+  el.setAttribute('aria-pressed',String(current.length?current.at(-1)===k:sel===k));
+ });
+ let lines='';
+ for(const [id,[p,x,y]] of Object.entries(paths)){
+  let tag=find('[data-link="'+id+'"]');
+  const live=id===chosen||(!current.length&&id.split('-').includes(sel));
+  const dim=(step>=0||sel)&&!live;
+  const [x1,y1]=p.at(-2),[x2,y2]=p.at(-1);
+  const angle=Math.atan2(y2-y1,x2-x1)*180/Math.PI;
+  const color=live?'var(--blue)':'var(--wire)';
+  lines+='<g stroke="'+color+'" opacity="'+(dim?.2:1)+'" fill="none" stroke-width="'+(live?2.4:1.5)+'" stroke-linecap="round" stroke-linejoin="round"><path d="M'+p.map(point=>point.join(' ')).join(' L')+'" '+(id==='host-cli'?'stroke-dasharray="4 5"':'')+'/><path d="M-7 -4L-1 0L-7 4" transform="translate('+x2+' '+y2+') rotate('+angle+')"/></g>';
+  lines+='<path class="cursor-interaction" d="M'+p.map(point=>point.join(' ')).join(' L')+'" data-wire="'+id+'" stroke="transparent" stroke-width="15" pointer-events="stroke" fill="none"/>';
+  tag.style.left=x+'px';tag.style.top=y+'px';
+  tag.classList.toggle('at-live',live);
+  tag.classList.toggle('at-dim',Boolean(dim));
+  tag.setAttribute('aria-pressed',String(chosen===id));
+ }
+ find('.at-wires').innerHTML=lines;
+}
+function overview(){
+ const headings='<div class="at-title"><h2>两个入口，共用一套核心</h2><span class="at-sp"></span><span class="at-legend"><i class="at-line"></i>模块关系</span><span class="at-legend"><i class="at-line at-dash"></i>文件交接</span></div>';
+ main.innerHTML=headings+'<div class="at-board"><div class="at-bound">共享核心</div><svg class="at-wires" aria-hidden="true"></svg>'+
+ keys.map(k=>{
+  const [name,subtitle,short,desc,role,items]=meta[k];
+  return btn('pick:'+k,(role?'<span class="at-role">'+role+'</span>':'')+'<span class="at-name">'+icon(k)+(compact?short:name)+'</span>'+'<small>'+subtitle+'</small>'+(role?'<span class="at-items">'+items.map(i=>'<span>'+i+'</span>').join('')+'</span>':''),'at-block','data-key="'+k+'" aria-label="'+name+'"');
+ }).join('')+pairs.map(k=>btn('pick:'+k,compact&&k==='host-render'?'投递':compact&&k==='canvas-render'?'视图':pair[k][0],'at-tag','data-link="'+k+'" aria-label="'+k.split('-').map(label).join(' 到 ')+' '+pair[k][1]+'"')).join('')+'</div>';
+ draw();
+}
+const openKey=k=>btn('enter:'+k,'展开构件 '+icon('enter',14),'at-go at-primary');
+function detail(){
+ const close=btn('clear',icon('close',14),'at-go','aria-label="清除选中"');
+ if(unit){
+  if(node<0)info.innerHTML='<h3>'+label(unit)+'</h3><div class="at-text">'+meta[unit][3]+'</div>';
+  else{
+   const n=nodes[node];
+   info.innerHTML='<div class="at-row"><h3>'+safe(n.label)+'</h3><span class="at-code">'+safe(n.name)+'</span><span class="at-sp"></span>'+close+'</div><div class="at-text">'+safe(n.note)+'</div>'+code(node);
+  }
+  return;
+ }
+ if(step>=0){
+  const s=scene[step],i=s.ids.at(-1),n=nodes[i];
+  info.innerHTML='<div class="at-row"><small>打开画布</small><span class="at-count">'+(step+1)+' / '+scene.length+'</span><h3>'+s.title+'</h3><span class="at-sp"></span>'+btn('enter:'+n.key,'定位函数 '+icon('enter',14),'at-go at-primary')+'</div><div class="at-text">'+safe(s.note)+'</div><div class="at-steps">'+
+  ['注册','命令','重读','读图','投递','建模','展示'].map((s,i)=>btn('step:'+i,(i+1)+' '+s,'at-step','aria-pressed="'+(i===step)+'"')).join('')+'<span class="at-sp"></span>'+btn('step:'+Math.max(0,step-1),'上一步','at-step',step===0?'disabled':'')+btn('step:'+Math.min(step+1,6),'下一步','at-step',step===6?'disabled':'')+'</div>';
+ }else if(keys.includes(sel)){
+  info.innerHTML='<div class="at-row"><h3>'+label(sel)+'</h3><small>'+groups[sel].length+' 个构件 · '+rows(sel).length+' 个函数</small><span class="at-sp"></span>'+openKey(sel)+close+'</div><div class="at-text">'+meta[sel][3]+'</div>';
+ }else if(pairs.includes(sel)){
+  const hits=links(sel);
+  info.innerHTML='<div class="at-row"><h3>'+sel.split('-').map(label).join(' → ')+'</h3><small>'+hits.length+' 条关系</small><span class="at-sp"></span>'+close+'</div>'+
+  hits.map(([i,j,l])=>btn('src:'+j,'<span>'+safe(l)+'</span><small>'+safe(nodes[i].name)+' → '+safe(nodes[j].name)+' ↗</small>','at-jump')).join('');
+ }else{
+  info.innerHTML='<div class="at-row"><h3>同一份项目地图</h3><span class="at-code">.cfiwv/groups.yaml</span></div><div class="at-text">扩展负责交互，CLI 负责自动化。两端共用地图读写和校验逻辑，画布前端只接收宿主传来的模型。</div>';
+ }
+}
+function drill(){
+ main.innerHTML='<div class="at-title"><h2>'+label(unit)+'</h2><small>'+groups[unit].length+' 个构件 · '+rows(unit).length+' 个函数</small></div><div class="at-groups">'+
+ groups[unit].map(g=>'<div class="at-unit"><h3>'+safe(g.title)+'</h3>'+g.rows.map(i=>btn('choose:'+i,'<span>'+safe(nodes[i].label)+'</span><span class="at-code">'+safe(nodes[i].name)+'</span>','at-jump','aria-pressed="'+(i===node)+'"')).join('')+'</div>').join('')+'</div>';
+}
+function render(){
+ top();compact=root.clientWidth<=570;
+ if(unit)drill();else overview();
+ detail();
+}
+function act(op){
+ const [cmd,val]=op.split(':');
+ if(cmd==='pick'){
+  if(step>=0){step=-1;top()}
+  sel=val===sel?'':val;draw();detail();
+ }else if(cmd==='enter'||cmd==='src'){
+  node=cmd==='src'?Number(val):step>=0?scene[step].ids.at(-1):-1;
+  unit=cmd==='src'?nodes[node].key:val;render();
+ }else if(cmd==='back'){
+  if(!sel&&step<0)sel=unit;unit='';node=-1;render();
+ }else if(cmd==='scene'){
+  step=step<0?0:-1;sel='';top();draw();detail();
+ }else if(cmd==='step'){
+  step=Number(val);draw();detail();
+ }else if(cmd==='clear'||cmd==='choose'){
+  node=cmd==='choose'?Number(val):-1;
+  if(unit)all('.at-jump').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.op==='choose:'+node)));
+  else{sel='';draw()}
+  detail();
+ }
+}
+root.addEventListener('click',e=>{const b=e.target.closest('button[data-op]'),w=e.target.closest('[data-wire]');if(b)act(b.dataset.op);else if(w)act('pick:'+w.dataset.wire);else if(e.target.closest('.at-board')&&step<0)act('clear')});
+root.addEventListener('dblclick',e=>{const b=e.target.closest('[data-key]');if(b){sel=b.dataset.key;act('enter:'+sel)}});
+root.addEventListener('keydown',e=>{if(e.key==='Escape'){act(unit?'back':step>=0?'scene':'clear');e.preventDefault()}});
+render();
+new ResizeObserver(()=>{const w=root.clientWidth;if(w===lastWidth)return;lastWidth=w;if(!unit){if(compact!==(w<=570))render();else draw()}}).observe(root);
+</script>
+<script type="application/json" id="cw-atlas-data">
+{
+  "groups": {
+    "host": [
+      {
+        "title": "命令、CodeLens 与诊断注册",
+        "rows": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "title": "画布面板托管与接入",
+        "rows": [
+          3,
+          4,
+          5,
+          6,
+          7
+        ]
+      }
+    ],
+    "lang": [
+      {
+        "title": "语言注册与规范符号 id",
+        "rows": [
+          8,
+          9,
+          10
+        ]
+      },
+      {
+        "title": "光标解析与定义兜底",
+        "rows": [
+          11,
+          12
+        ]
+      }
+    ],
+    "facts": [
+      {
+        "title": "源文件扫描与事实汇编",
+        "rows": [
+          13,
+          14
+        ]
+      },
+      {
+        "title": "解析、建图、IR 与静态投影",
+        "rows": [
+          15,
+          16,
+          17,
+          18,
+          19
+        ]
+      }
+    ],
+    "canvas": [
+      {
+        "title": "真源读写、分层模型与投影",
+        "rows": [
+          20,
+          21,
+          22,
+          23,
+          24
+        ]
+      },
+      {
+        "title": "场景、视图与现象解释",
+        "rows": [
+          25,
+          26,
+          27,
+          28
+        ]
+      }
+    ],
+    "design": [
+      {
+        "title": "设计态、骨架与架构文档",
+        "rows": [
+          29,
+          30,
+          31,
+          32,
+          33
+        ]
+      },
+      {
+        "title": "门禁、设计与跨文件一致性",
+        "rows": [
+          34,
+          35,
+          36,
+          37
+        ]
+      },
+      {
+        "title": "符号迁移与别名回写",
+        "rows": [
+          38,
+          39
+        ]
+      }
+    ],
+    "render": [
+      {
+        "title": "模型装配与跨带布线",
+        "rows": [
+          40,
+          41,
+          42
+        ]
+      },
+      {
+        "title": "画布根组件与底部图栏",
+        "rows": [
+          43,
+          44,
+          45,
+          46
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "title": "CLI 入口与 map 子命令分派",
+        "rows": [
+          47,
+          48,
+          49,
+          50
+        ]
+      },
+      {
+        "title": "节点起草、目录骨架与文档命令",
+        "rows": [
+          51,
+          52,
+          53
+        ]
+      },
+      {
+        "title": "Agent 上下文与技能分发",
+        "rows": [
+          54,
+          55,
+          56,
+          57,
+          58
+        ]
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "key": "host",
+      "name": "activate",
+      "label": "扩展激活",
+      "note": "创建面板与 CodeLens，注册命令/事件/地图诊断；注册失败不解析、不落盘",
+      "loc": "src/extension.ts:39",
+      "source": "export function activate(context: vscode.ExtensionContext) {"
+    },
+    {
+      "key": "host",
+      "name": "provideCodeLenses",
+      "label": "接入镜头",
+      "note": "为受支持文档的每个函数给出「接入画布」；关闭开关或无适配器时返回空",
+      "loc": "src/codeLens.ts:37",
+      "source": "async provideCodeLenses(document: vscode.TextDocument): Promise\u003cvscode.CodeLens[]> {"
+    },
+    {
+      "key": "host",
+      "name": "registerMapDiagnostics",
+      "label": "地图诊断",
+      "note": "在扩展宿主校验 .cfiwv YAML 并写 Problems；异常只保留上个结果，不拖垮扩展",
+      "loc": "src/mapDiagnostics.ts:15",
+      "source": "export function registerMapDiagnostics(context: vscode.ExtensionContext): void {"
+    },
+    {
+      "key": "host",
+      "name": "show",
+      "label": "打开画布",
+      "note": "无工作区根提示退出；已有面板则 reveal+reload，否则创建 webview 并重读",
+      "loc": "src/canvasPanel.ts:232",
+      "source": "show(options: { preserveFocus?: boolean } = {}): void {"
+    },
+    {
+      "key": "host",
+      "name": "reload",
+      "label": "重读画布",
+      "note": "读合并图/视图/坐标并投递模型；YAML 坏保留错误，读不到退空画布但不静默",
+      "loc": "src/canvasPanel.ts:385",
+      "source": "reload(): void {"
+    },
+    {
+      "key": "host",
+      "name": "post",
+      "label": "投递模型",
+      "note": "取当前层模型并 postMessage 给 webview；没有面板时直接返回",
+      "loc": "src/canvasPanel.ts:1029",
+      "source": "private post(): void {"
+    },
+    {
+      "key": "host",
+      "name": "onMessage",
+      "label": "报文分发",
+      "note": "分发 webview 报文到建组/写盘/解释/选区；写盘失败回传错误，不乱改数据",
+      "loc": "src/canvasPanel.ts:1060",
+      "source": "private async onMessage(message: IncomingMessage): Promise\u003cvoid> {"
+    },
+    {
+      "key": "host",
+      "name": "attachFromEditor",
+      "label": "接入光标函数",
+      "note": "代码优先跟随定义，再定位所在函数。文档从当前选区或段落提取待审卡片",
+      "loc": "src/canvasPanel.ts:280",
+      "source": "async attachFromEditor(): Promise\u003cvoid> {"
+    },
+    {
+      "key": "lang",
+      "name": "forDocument",
+      "label": "按文档选适配器",
+      "note": "先按 languageId、再按文件名选适配器；没有就返回 undefined",
+      "loc": "src/lang/registry.ts:87",
+      "source": "export function forDocument(document: { languageId?: string; fileName: string }): LanguageSupport | undefined {"
+    },
+    {
+      "key": "lang",
+      "name": "detectByFile",
+      "label": "按扩展名选语言",
+      "note": "按扩展名选语言适配器；未知扩展名返回 undefined，不做内容嗅探",
+      "loc": "src/lang/registry.ts:60",
+      "source": "export function detectByFile(fileName: string): LanguageSupport | undefined {"
+    },
+    {
+      "key": "lang",
+      "name": "symbolId",
+      "label": "生成符号 id",
+      "note": "由 kind/相对路径/作用域生成规范符号 id；只拼装，不校验文件存在",
+      "loc": "src/lang/symbols.ts:9",
+      "source": "export function symbolId(kind: FocusKind, file: string, scopeChain?: readonly string[]): string {"
+    },
+    {
+      "key": "lang",
+      "name": "resolveFunctionAt",
+      "label": "C++ 光标解析",
+      "note": "Document Symbols 优先、文本闭包兜底解析光标函数；解析不到返回 undefined",
+      "loc": "src/cppTarget.ts:282",
+      "source": "export async function resolveFunctionAt("
+    },
+    {
+      "key": "lang",
+      "name": "resolveAt",
+      "label": "TS 光标解析",
+      "note": "只用 Document Symbols provider 解析可调用符号；缺失/错误/非函数返回 reason",
+      "loc": "src/lang/typescript.ts:97",
+      "source": "async resolveAt("
+    },
+    {
+      "key": "facts",
+      "name": "buildFacts",
+      "label": "组装事实流水线",
+      "note": "串起扫描→解析→建图→IR 的事实流水线；解析失败记错跳过，不假装全覆盖",
+      "loc": "src/core/facts.ts:45",
+      "source": "export async function buildFacts\u003cParsed extends ParsedSource>("
+    },
+    {
+      "key": "facts",
+      "name": "scanFiles",
+      "label": "扫描源文件",
+      "note": "按 include/exclude/.gitignore 扫描并返回确定序源文件；空扫描由上层告警",
+      "loc": "src/core/scan.ts:222",
+      "source": "export async function scanFiles(root: string, opts: CollectOptions = {}): Promise\u003cScanResult> {"
+    },
+    {
+      "key": "facts",
+      "name": "parseSource",
+      "label": "解析单文件",
+      "note": "用 tree-sitter 单文件抽取符号/调用/包含；解析异常抛给调用方记录",
+      "loc": "src/parser/index.ts:75",
+      "source": "export function parseSource("
+    },
+    {
+      "key": "facts",
+      "name": "buildGraph",
+      "label": "建符号调用图",
+      "note": "把 ParsedFile 按名字解析合并成 GraphData；不确定的调用先标 uncertain，IR 再转 needs-review",
+      "loc": "src/graph/builder.ts:91",
+      "source": "export function buildGraph(sources: Source[], cache?: Map\u003cstring, ParsedFile>): GraphData {"
+    },
+    {
+      "key": "facts",
+      "name": "buildIR",
+      "label": "生成 IR",
+      "note": "GraphData 转 symbol 形状的 IR 并挂模块归属；没有模块时标 unassigned",
+      "loc": "src/core/ir.ts:114",
+      "source": "export function buildIR(graph: GraphData, ctx: IrContext): { ir: IrDoc; assignment: ModuleAssignment } {"
+    },
+    {
+      "key": "facts",
+      "name": "projectIR",
+      "label": "静态分层投影",
+      "note": "从 IR 生成 W/I/F/C 静态投影；无模块/无焦点等拒绝时返回空投影和原因",
+      "loc": "src/core/project.ts:788",
+      "source": "export function projectIR(ir: IrDoc, req: ProjectRequest): Projection {"
+    },
+    {
+      "key": "facts",
+      "name": "loadStaticGraph",
+      "label": "读静态调用证据",
+      "note": "读取并校验离线调用图证据；坏文件返回 error 字段，不抛异常",
+      "loc": "src/core/staticGraph.ts:39",
+      "source": "export function loadStaticGraph(file: string): StaticLoadResult {"
+    },
+    {
+      "key": "canvas",
+      "name": "loadMapDoc",
+      "label": "读合并画布真源",
+      "note": "读主文件并深度优先合并 maps/*.yaml；缺失/环/重复 id 进 errors，不静默覆盖",
+      "loc": "src/core/groups.ts:1250",
+      "source": "export function loadMapDoc(root: string): MapDocResult {"
+    },
+    {
+      "key": "canvas",
+      "name": "saveGroups",
+      "label": "原子写分组",
+      "note": "tmp+rename 写回 groups.yaml 并保留未知字段；写失败抛 MapWriteError",
+      "loc": "src/core/groups.ts:490",
+      "source": "export function saveGroups(root: string, groups: GroupBox[], options?: { sources?: MapSources }): void {"
+    },
+    {
+      "key": "canvas",
+      "name": "buildCanvasModel",
+      "label": "构建画布模型",
+      "note": "纯函数把真源+坐标+层级折成 CanvasModel（节点/聚合边/面包屑）；不读写盘",
+      "loc": "src/core/canvasModel.ts:816",
+      "source": "export function buildCanvasModel(input: BuildCanvasInput): CanvasModel {"
+    },
+    {
+      "key": "canvas",
+      "name": "buildLiftIndex",
+      "label": "建跨层索引",
+      "note": "为 L0 模型建 sym→各级组的跨层映射；空模型返回空表",
+      "loc": "src/core/lift.ts:46",
+      "source": "export function buildLiftIndex(l0: CanvasModel): LiftIndex {"
+    },
+    {
+      "key": "canvas",
+      "name": "projectGroupsForRoot",
+      "label": "模块/构件投影",
+      "note": "读 groups.yaml 与记录跳转生成 W/I 投影；无分组拒绝并给可操作提示",
+      "loc": "src/core/groupProjection.ts:329",
+      "source": "export function projectGroupsForRoot(root: string, layer: 'W' | 'I', budgets?: Partial\u003cProjectBudgets>): Projection {"
+    },
+    {
+      "key": "canvas",
+      "name": "validateScenes2",
+      "label": "校验场景 v2",
+      "note": "校验 v2 场景的帧/步/符号/层级；error 剔除该场景，warn 仍可播",
+      "loc": "src/core/scenes2.ts:188",
+      "source": "export function validateScenes2("
+    },
+    {
+      "key": "canvas",
+      "name": "validateViews",
+      "label": "校验图定义",
+      "note": "校验 views.yaml 的同层节点引用与边；非法定义报错，不进入渲染",
+      "loc": "src/core/views.ts:260",
+      "source": "export function validateViews("
+    },
+    {
+      "key": "canvas",
+      "name": "projectView",
+      "label": "投影一张图",
+      "note": "把一张图定义投影成 ViewSpec（lane/node/edge）；不复制节点、不写坐标",
+      "loc": "src/core/viewProject.ts:167",
+      "source": "export function projectView(model: CanvasModel, view: ViewDef, kind?: ViewKind): ViewSpec {"
+    },
+    {
+      "key": "canvas",
+      "name": "explain",
+      "label": "解释现象",
+      "note": "从锚点沿有向边走成有序步骤并汇总各层；锚点不在图上写 unknowns，不编步骤",
+      "loc": "src/core/explain.ts:141",
+      "source": "export function explain(input: ExplainInput): ExplainResult {"
+    },
+    {
+      "key": "design",
+      "name": "validateCodeMap",
+      "label": "校验目录分配",
+      "note": "校验 code-map 的模块 id/路径/重复与安全；报告不合法的目录决定",
+      "loc": "src/core/codeMap.ts:168",
+      "source": "export function validateCodeMap(root: string, doc: CodeMapDoc | undefined, groupIds: string[]): CodeMapReport {"
+    },
+    {
+      "key": "design",
+      "name": "planScaffold",
+      "label": "规划代码骨架",
+      "note": "按 code-map 报告规划要创建的目录/骨架文件；只规划不写盘",
+      "loc": "src/core/codeMap.ts:346",
+      "source": "export function planScaffold(root: string, report: CodeMapReport, options: { lang?: string; titles?: Map\u003cstring, string>; docs?: Map\u003cstring, CodeMapModuleDoc> } = {}): Sc"
+    },
+    {
+      "key": "design",
+      "name": "applyScaffold",
+      "label": "创建骨架文件",
+      "note": "按计划创建缺失目录/文件，已有文件永不覆盖；写失败留 issues",
+      "loc": "src/core/codeMap.ts:402",
+      "source": "export function applyScaffold(root: string, plan: ScaffoldPlan, write: boolean): ScaffoldResult {"
+    },
+    {
+      "key": "design",
+      "name": "planMapScaffold",
+      "label": "起草节点/符号",
+      "note": "从 IR 起草 nodes/symbols（只机械字段）；不写 label/note/组归属",
+      "loc": "src/core/scaffold.ts:129",
+      "source": "export function planMapScaffold(root: string, ir: IrDoc, options: MapScaffoldOptions = {}): MapScaffoldPlan {"
+    },
+    {
+      "key": "design",
+      "name": "buildArchDoc",
+      "label": "生成架构文档",
+      "note": "由 groups.yaml + code-map 生成 docs/arch 文件集；生成物重写，手写模板不覆盖",
+      "loc": "src/core/archDoc.ts:160",
+      "source": "export function buildArchDoc(root: string, input: ArchDocInput): ArchDocFile[] {"
+    },
+    {
+      "key": "design",
+      "name": "runCanvasCheck",
+      "label": "结构门禁",
+      "note": "跑双根结构门禁（归属/边/模型/场景/预算/漂移）；有 error 则 exit 1，不给假 OK",
+      "loc": "src/core/canvasCheck.ts:273",
+      "source": "export async function runCanvasCheck(argv: string[]): Promise\u003cnumber> {"
+    },
+    {
+      "key": "design",
+      "name": "doctorMap",
+      "label": "跨文件一致性",
+      "note": "查 groups 与 layout/view/scenes 间失效 id 引用；只报告并给修法，不改文件",
+      "loc": "src/core/mapDoctor.ts:157",
+      "source": "export function doctorMap(root: string): MapDoctorReport {"
+    },
+    {
+      "key": "design",
+      "name": "validateMapFiles",
+      "label": "校验手写 YAML",
+      "note": "用同一份 JSON Schema 校验手写 .cfiwv/*.yaml；抓拼错键和形状错",
+      "loc": "src/core/schemaCheck.ts:247",
+      "source": "export function validateMapFiles(root: string): SchemaIssue[] {"
+    },
+    {
+      "key": "design",
+      "name": "designIssues",
+      "label": "设计态规则",
+      "note": "检查设计态职责/接口/非目标/契约/理由齐全；缺字段报 error/warn",
+      "loc": "src/core/designRules.ts:194",
+      "source": "export function designIssues(doc: CanvasDoc): DesignIssue[] {"
+    },
+    {
+      "key": "design",
+      "name": "relocateSymbol",
+      "label": "迁移符号 id",
+      "note": "批量迁移符号 id 或路径前缀并改写所有引用文件；先备份，默认 dry-run",
+      "loc": "src/core/relocate.ts:205",
+      "source": "export function relocateSymbol("
+    },
+    {
+      "key": "design",
+      "name": "applyAliasesToMap",
+      "label": "回写别名引用",
+      "note": "按别名表把长 id 回写为 $name，可重复执行；不碰 local/*.json",
+      "loc": "src/core/alias.ts:566",
+      "source": "export function applyAliasesToMap(root: string, options: AliasApplyOptions = {}): AliasApplyReport {"
+    },
+    {
+      "key": "render",
+      "name": "buildFlowNodes",
+      "label": "装配流程节点",
+      "note": "把模型节点折叠成 React Flow 节点与折叠 stub；不读磁盘",
+      "loc": "media/canvas/model.js:235",
+      "source": "export function buildFlowNodes(model, posMap, selectedSet, hiddenBands) {"
+    },
+    {
+      "key": "render",
+      "name": "buildFlowEdges",
+      "label": "装配流程边",
+      "note": "生成流程边、聚合边并分配跨带 lane；悬空端点不进图",
+      "loc": "media/canvas/model.js:455",
+      "source": "export function buildFlowEdges(model, posMap, hiddenBands, options = {}) {"
+    },
+    {
+      "key": "render",
+      "name": "routeCrossBand",
+      "label": "跨带正交布线",
+      "note": "计算跨带边的正交走廊/行缝路径；极端布局也不绕出画布",
+      "loc": "media/canvas/routing.js:318",
+      "source": "export function routeCrossBand({ source, target, sourceBand, targetBand, bands, lane = 0, gap, laneStep, orientation }) {"
+    },
+    {
+      "key": "render",
+      "name": "App",
+      "label": "画布根组件",
+      "note": "画布根组件：订阅宿主模型、选区/布局/场景状态并驱动重绘；渲染崩溃有边界兜底",
+      "loc": "media/canvas/app.jsx:160",
+      "source": "export default function App() {"
+    },
+    {
+      "key": "render",
+      "name": "onMessage",
+      "label": "订阅宿主报文",
+      "note": "订阅 webview 报文；单个 handler 抛错只记录，不拖垮其余",
+      "loc": "media/canvas/bridge.js:67",
+      "source": "export function onMessage(handler) {"
+    },
+    {
+      "key": "render",
+      "name": "ViewDock",
+      "label": "底部图栏",
+      "note": "底部图栏：展示当前步的 ViewSpec，可折叠/拖高；不挤压画布到最小高度以下",
+      "loc": "media/canvas/viewDock.jsx:29",
+      "source": "export default function ViewDock({"
+    },
+    {
+      "key": "render",
+      "name": "ViewSvg",
+      "label": "绘制图视图",
+      "note": "按 ViewSpec 画泳道/时序/调用流/框架 SVG 并回链节点；空 spec 不报错",
+      "loc": "media/canvas/viewRender.jsx:112",
+      "source": "export default function ViewSvg({ spec, onOpenNode, onNodeFocus, focus, current, onStep }) {"
+    },
+    {
+      "key": "cli",
+      "name": "main",
+      "label": "CLI 入口",
+      "note": "解析 argv 分派 index/map/explain/skill/context 等命令；未知命令 exit 2",
+      "loc": "cli/cfiwv.ts:3999",
+      "source": "async function main(): Promise\u003cnumber> {"
+    },
+    {
+      "key": "cli",
+      "name": "cmdMap",
+      "label": "map 子命令分派",
+      "note": "分派 map 的 doctor/schema/CRUD/scaffold/check/drift 与 W/I/F/C 投影；W/I 读分组、F/C 走 IR，拒绝时 exit 2",
+      "loc": "cli/cfiwv.ts:2261",
+      "source": "async function cmdMap(root: string, args: ParsedArgs): Promise\u003cnumber> {"
+    },
+    {
+      "key": "cli",
+      "name": "cmdMapCheck",
+      "label": "结构校验命令",
+      "note": "把参数还原成 runCanvasCheck 的 argv 并跑结构门禁；结果原样返回",
+      "loc": "cli/cfiwv.ts:2116",
+      "source": "async function cmdMapCheck(root: string, args: ParsedArgs): Promise\u003cnumber> {"
+    },
+    {
+      "key": "cli",
+      "name": "cmdExplain",
+      "label": "解释命令",
+      "note": "explain 的 anchor/search/verify 三种模式；缺锚点或校验失败返回非 0",
+      "loc": "cli/cfiwv.ts:3661",
+      "source": "function cmdExplain(root: string, args: ParsedArgs): number {"
+    },
+    {
+      "key": "cli",
+      "name": "cmdMapScaffold",
+      "label": "节点起草命令",
+      "note": "从 IR 规划并（--write 时）写回节点与符号；默认 dry-run 展示计划",
+      "loc": "cli/cfiwv.ts:2017",
+      "source": "async function cmdMapScaffold(root: string, args: ParsedArgs): Promise\u003cnumber> {"
+    },
+    {
+      "key": "cli",
+      "name": "cmdCodeMap",
+      "label": "目录映射命令",
+      "note": "校验 code-map 或按计划 scaffold 目录/骨架；不合法不写，默认 dry-run",
+      "loc": "cli/cfiwv.ts:3414",
+      "source": "function cmdCodeMap(root: string, args: ParsedArgs): number {"
+    },
+    {
+      "key": "cli",
+      "name": "cmdArch",
+      "label": "架构文档命令",
+      "note": "生成/检查 docs/arch；arch scaffold 转交 codemap；--check 有生成物漂移时 exit 1（模板缺失只提示）",
+      "loc": "cli/cfiwv.ts:3458",
+      "source": "function cmdArch(root: string, args: ParsedArgs): number {"
+    },
+    {
+      "key": "cli",
+      "name": "cmdSkill",
+      "label": "技能管理命令",
+      "note": "列出/安装/校验 skills；冲突或漂移返回 1 并列出差异",
+      "loc": "cli/cfiwv.ts:3834",
+      "source": "function cmdSkill(args: ParsedArgs): number {"
+    },
+    {
+      "key": "cli",
+      "name": "cmdContext",
+      "label": "上下文命令",
+      "note": "读选区或显式 sym/edge 输出 node/edge 上下文 JSON；不在图上 exit 2",
+      "loc": "cli/cfiwv.ts:3930",
+      "source": "async function cmdContext(args: ParsedArgs): Promise\u003cnumber> {"
+    },
+    {
+      "key": "cli",
+      "name": "installSkills",
+      "label": "安装技能副本",
+      "note": "把技能从 checkout 复制到目标目录；冲突不覆盖，汇总 installed/skipped/conflicts",
+      "loc": "src/core/skills.ts:240",
+      "source": "export function installSkills(checkout: string, dest: string, options: { force?: boolean } = {}): SkillInstallResult {"
+    },
+    {
+      "key": "cli",
+      "name": "buildNodeContext",
+      "label": "生成节点上下文",
+      "note": "按地图/邻居/注释组装只读节点上下文并脱敏；节点不在图上返回 undefined",
+      "loc": "src/mcp/nodeContext.ts:600",
+      "source": "export function buildNodeContext(options: BuildNodeContextOptions): NodeContextPayload | undefined {"
+    },
+    {
+      "key": "cli",
+      "name": "writeSelection",
+      "label": "写选区上下文",
+      "note": "原子写工作区+全局 ai-selection.json（0700/0600）；失败由宿主记日志",
+      "loc": "src/mcp/selection.ts:273",
+      "source": "export function writeSelection("
+    }
+  ],
+  "edges": [
+    [
+      1,
+      8,
+      "选适配器"
+    ],
+    [
+      4,
+      20,
+      "读合并图"
+    ],
+    [
+      5,
+      22,
+      "经 model 取当前层模型"
+    ],
+    [
+      5,
+      44,
+      "postMessage 模型"
+    ],
+    [
+      6,
+      21,
+      "建组/改属性写盘"
+    ],
+    [
+      6,
+      28,
+      "解释请求"
+    ],
+    [
+      6,
+      58,
+      "选区落盘 ai-selection"
+    ],
+    [
+      7,
+      11,
+      "经 resolveAt 调 C++ 适配器"
+    ],
+    [
+      7,
+      12,
+      "经 resolveAt 调 TS 适配器"
+    ],
+    [
+      2,
+      36,
+      "同源 schema"
+    ],
+    [
+      27,
+      46,
+      "ViewSpec 投影"
+    ],
+    [
+      34,
+      22,
+      "构建各层模型"
+    ],
+    [
+      34,
+      25,
+      "校验场景"
+    ],
+    [
+      35,
+      20,
+      "读合并真源"
+    ],
+    [
+      48,
+      35,
+      "doctor 经 cmdMapDoctor"
+    ],
+    [
+      48,
+      38,
+      "relocate 经 cmdMapRelocate"
+    ],
+    [
+      48,
+      39,
+      "alias apply 经 cmdMapAlias"
+    ],
+    [
+      48,
+      24,
+      "W/I 投影"
+    ],
+    [
+      48,
+      13,
+      "loadFacts 取 IR"
+    ],
+    [
+      49,
+      34,
+      "结构门禁"
+    ],
+    [
+      51,
+      13,
+      "loadFacts 取 IR"
+    ],
+    [
+      51,
+      32,
+      "IR 起草节点"
+    ],
+    [
+      52,
+      29,
+      "经 codeMapContext 校验"
+    ],
+    [
+      53,
+      33,
+      "生成架构文档"
+    ],
+    [
+      50,
+      28,
+      "有序步骤"
+    ],
+    [
+      50,
+      19,
+      "静态证据"
+    ]
+  ],
+  "scene": [
+    {
+      "title": "激活时挂命令",
+      "note": "activate 只注册命令、CodeLens 与地图诊断；不解析、不落盘",
+      "ids": [
+        0
+      ]
+    },
+    {
+      "title": "点开画布命令",
+      "note": "命令 canvasOpen 进入面板 show；没有工作区根目录会提示并退出",
+      "ids": [
+        0,
+        3
+      ]
+    },
+    {
+      "title": "面板打开即重读",
+      "note": "show 创建或 reveal 面板后触发 reload，随后按当前层重绘",
+      "ids": [
+        3,
+        4
+      ]
+    },
+    {
+      "title": "读合并真源",
+      "note": "reload 通过 loadMapDoc 读主文件与 maps/*.yaml 分片，别名同时展开",
+      "ids": [
+        4,
+        20
+      ]
+    },
+    {
+      "title": "重读后投递模型",
+      "note": "reload 把当前层模型交给 post；面板自己不渲染节点",
+      "ids": [
+        4,
+        5
+      ]
+    },
+    {
+      "title": "构建分层模型",
+      "note": "post 经 buildCanvasModel 取当前层节点与聚合边（纯函数，不读写盘）",
+      "ids": [
+        5,
+        22
+      ]
+    },
+    {
+      "title": "发给 webview",
+      "note": "post 用 postMessage 投递模型；webview 订阅消息，不读磁盘",
+      "ids": [
+        5,
+        44
+      ]
+    }
+  ]
+}
+</script>
+</body>
+</html>

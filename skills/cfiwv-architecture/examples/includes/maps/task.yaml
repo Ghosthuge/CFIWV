@@ -1,0 +1,56 @@
+# fragment：一个模块一个文件，一个 agent 一块责任田。
+# schema 固定；id 缺省用文件名；layer 是模块默认所在的带（会自动继承给没写 layer 的 L2 组）；
+# owner 是纯元数据，只用来标分工。scenes 不允许写在 fragment（跨模块场景放主文件）。
+schema: cfiwv-fragment/1
+id: task
+title: 任务生成
+layer: feature
+owner: agent-task
+
+nodes:
+  - function:src/task/create.ts:create
+  - function:src/task/queue.ts:enqueue
+
+symbols:
+  function:src/task/create.ts:create:
+    label: 建任务
+    note: 把请求变成任务；失败返回空任务
+    file: src/task/create.ts
+    line: 10
+    kind: function
+  function:src/task/queue.ts:enqueue:
+    label: 入队
+    note: 把任务写进队列；失败抛错，由调用方重试
+    file: src/task/queue.ts
+    line: 8
+    kind: function
+
+groups:
+  - id: g-task
+    title: 任务生成
+    level: 1
+    description: 把请求变成任务并排队
+    members:
+      - function:src/task/create.ts:create
+      - function:src/task/queue.ts:enqueue
+  - id: mod-task
+    title: 任务模块
+    level: 2
+    # 故意不写 layer：fragment 顶层的 layer: feature 会继承到这里
+    description: 任务生成子系统；只暴露生成与入队两个动作
+    members:
+      - group:g-task
+
+edges:
+  - from: function:src/task/create.ts:create
+    to: function:src/task/queue.ts:enqueue
+    label: 入队
+
+# fragment 可以带自己的 views（同层节点的子集，只引用全局 id）；scenes 不行。
+views:
+  - id: framework-task
+    title: 任务模块框架图
+    level: 2
+    kind: framework
+    nodes:
+      - group:mod-task

@@ -1,0 +1,13 @@
+ok   nodes 59 · groups 23 · edges 59
+ok   labels 最宽 7.2em / 14em（function:cli/cfiwv.ts:cmdMap）
+ok   levels L0 59 · L1 16 · L2 7 · depth 2
+ok   framework bands host:2 · feature:4 · support:1
+ok   size 中（medium，228 源文件） · profile plugin · 预算 顶层组 4–8 / 构件 8–16 / 符号 25–60 / 边 25–60 · 每屏 ≤16 · 深度 ≤4
+ok   scenes 0 valid · 0 warning (cfiwv-scenes/2)
+ok   scenes lift to L1/L2
+ok   checker fbeab43b0921 · root <repo> · code <repo>
+
+1 warning(s):
+WARN DRIFT-UNSTAMPED        （根仓）: 未记录核对基线（核对完跑 cfiwv map check --stamp）
+
+canvas map OK

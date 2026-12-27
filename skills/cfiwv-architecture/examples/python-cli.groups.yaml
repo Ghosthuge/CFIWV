@@ -1,0 +1,81 @@
+# 示例教形态，不教事实：Python CLI 工程的三带映射片段（3 个 L2 / 3 个 L1 / 3 个函数），不是完整图。
+# 用途：非 C/C++ 仓的形态参考（id 怎么写、kind/className 怎么标、三带怎么分）。
+# Python 没有编辑器适配器（YAML-only 降级，见 references/07-环境与仓适配.md §2）：
+# file:line 靠 grep 人工核，不要承诺 attach/跳转/explain。
+# 别拿它跑 checker：它是摘录，且 file:line 属于一个假想仓库。
+schema: cfiwv-groups/1
+profile: pipeline
+summary: 把一批输入文件解析、校验后写进目标库；单条失败记录后继续，不中断整批
+
+symbols:
+  function:app/cli.py:main:
+    label: 命令行入口
+    note: 解析参数并启动批处理；参数非法直接退出，不写库
+    file: app/cli.py
+    line: 12
+    kind: script
+  function:app/pipeline.py:run_batch:
+    label: 批处理编排
+    note: 逐条调用解析与校验；单条失败记入错误清单，继续下一条
+    file: app/pipeline.py
+    line: 40
+    kind: function
+  method:app/store.py:TargetStore::write:
+    label: 写目标库
+    note: 事务写入；失败回滚并抛出，由编排层记录
+    file: app/store.py
+    line: 27
+    kind: method
+    className: TargetStore
+
+nodes:
+  - function:app/cli.py:main
+  - function:app/pipeline.py:run_batch
+  - method:app/store.py:TargetStore::write
+
+groups:
+  # L2：三带各一个；模块名是运行时角色，不是目录名
+  - id: mod-entry
+    title: 接入入口（命令行）
+    level: 2
+    layer: host
+    description: 参数解析与装配；参数非法直接退出
+    members: [group:g-cli]
+  - id: mod-core
+    title: 批处理核心
+    level: 2
+    layer: feature
+    description: 逐条解析、校验并编排；单条失败不中断整批
+    members: [group:g-pipeline]
+  - id: mod-store
+    title: 目标库写入
+    level: 2
+    layer: support
+    description: 事务化写入与回滚；写失败不覆盖旧值
+    members: [group:g-store]
+  # L1：能力短语
+  - id: g-cli
+    title: 参数解析与装配
+    level: 1
+    description: 解析 CLI 参数并构造依赖
+    members: [function:app/cli.py:main]
+  - id: g-pipeline
+    title: 批处理编排
+    level: 1
+    description: 逐条处理输入并汇总错误
+    members: [function:app/pipeline.py:run_batch]
+  - id: g-store
+    title: 事务写入
+    level: 1
+    description: 写库失败回滚
+    members: [method:app/store.py:TargetStore::write]
+
+edges:
+  - from: function:app/cli.py:main
+    to: function:app/pipeline.py:run_batch
+    label: 启动批处理
+    kind: confirmed
+  - from: function:app/pipeline.py:run_batch
+    to: method:app/store.py:TargetStore::write
+    label: 写库
+    kind: confirmed

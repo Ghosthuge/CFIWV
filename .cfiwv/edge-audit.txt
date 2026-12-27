@@ -1,0 +1,67 @@
+nodes 59 edges 59
+CROSS PAIRS:
+  mod-host>mod-lang 3
+  mod-host>mod-canvas 4
+  mod-host>mod-render 1
+  mod-host>mod-cli 1
+  mod-host>mod-design 1
+  mod-canvas>mod-render 1
+  mod-design>mod-canvas 3
+  mod-cli>mod-design 7
+  mod-cli>mod-canvas 2
+  mod-cli>mod-facts 3
+cross total 26
+INTERNAL:
+  crossL1 mod-host: g-host-entry -> g-host-panel 2
+       function:src/extension.ts:activate -> method:src/canvasPanel.ts:CanvasPanel::show  [命令 canvasOpen]
+       function:src/extension.ts:activate -> method:src/canvasPanel.ts:CanvasPanel::attachFromEditor  [命令 attach]
+  sameL1 mod-host: g-host-entry -> g-host-entry 2
+       function:src/extension.ts:activate -> method:src/codeLens.ts:AttachCodeLensProvider::provideCodeLenses  [注册 CodeLens]
+       function:src/extension.ts:activate -> function:src/mapDiagnostics.ts:registerMapDiagnostics  [注册诊断]
+  sameL1 mod-host: g-host-panel -> g-host-panel 2
+       method:src/canvasPanel.ts:CanvasPanel::show -> method:src/canvasPanel.ts:CanvasPanel::reload  [打开即重读]
+       method:src/canvasPanel.ts:CanvasPanel::reload -> method:src/canvasPanel.ts:CanvasPanel::post  [重读后重绘]
+  sameL1 mod-lang: g-lang-registry -> g-lang-registry 1
+       function:src/lang/registry.ts:forDocument -> function:src/lang/registry.ts:detectByFile  [扩展名兜底]
+  crossL1 mod-lang: g-lang-resolve -> g-lang-registry 1
+       function:src/lang/typescript.ts:resolveAt -> function:src/lang/symbols.ts:symbolId  [生成规范 id]
+  sameL1 mod-facts: g-facts-source -> g-facts-source 1
+       function:src/core/facts.ts:buildFacts -> function:src/core/scan.ts:scanFiles  [扫描源文件]
+  crossL1 mod-facts: g-facts-source -> g-facts-graph 1
+       function:src/core/facts.ts:buildFacts -> function:src/parser/index.ts:parseSource  [经 support.parse]
+  sameL1 mod-facts: g-facts-graph -> g-facts-graph 3
+       function:src/parser/index.ts:parseSource -> function:src/graph/builder.ts:buildGraph  [ParsedFile 建图]
+       function:src/graph/builder.ts:buildGraph -> function:src/core/ir.ts:buildIR  [GraphData 转 IR]
+       function:src/core/ir.ts:buildIR -> function:src/core/project.ts:projectIR  [IR 供 F/C 投影]
+  sameL1 mod-canvas: g-map-core -> g-map-core 1
+       function:src/core/canvasModel.ts:buildCanvasModel -> function:src/core/lift.ts:buildLiftIndex  [L0 建跨层索引]
+  sameL1 mod-canvas: g-scene-views -> g-scene-views 1
+       function:src/core/views.ts:validateViews -> function:src/core/viewProject.ts:projectView  [合法图定义]
+  sameL1 mod-design: g-design-build -> g-design-build 2
+       function:src/core/codeMap.ts:validateCodeMap -> function:src/core/codeMap.ts:planScaffold  [目录报告]
+       function:src/core/codeMap.ts:planScaffold -> function:src/core/codeMap.ts:applyScaffold  [骨架计划]
+  sameL1 mod-design: g-design-verify -> g-design-verify 1
+       function:src/core/canvasCheck.ts:runCanvasCheck -> function:src/core/designRules.ts:designIssues  [设计态规则]
+  crossL1 mod-render: g-render-panels -> g-render-flow 2
+       function:media/canvas/app.jsx:App -> function:media/canvas/model.js:buildFlowNodes  [节点/折叠]
+       function:media/canvas/app.jsx:App -> function:media/canvas/model.js:buildFlowEdges  [边/聚合]
+  sameL1 mod-render: g-render-flow -> g-render-flow 1
+       function:media/canvas/model.js:buildFlowEdges -> function:media/canvas/routing.js:routeCrossBand  [跨带正交布线]
+  sameL1 mod-render: g-render-panels -> g-render-panels 2
+       function:media/canvas/app.jsx:App -> function:media/canvas/viewDock.jsx:ViewDock  [底部图栏]
+       function:media/canvas/viewDock.jsx:ViewDock -> function:media/canvas/viewRender.jsx:ViewSvg  [绘制 ViewSpec]
+  sameL1 mod-cli: g-cli-query -> g-cli-query 3
+       function:cli/cfiwv.ts:main -> function:cli/cfiwv.ts:cmdMap  [map 分派]
+       function:cli/cfiwv.ts:main -> function:cli/cfiwv.ts:cmdExplain  [explain 分派]
+       function:cli/cfiwv.ts:cmdMap -> function:cli/cfiwv.ts:cmdMapCheck  [check 分派]
+  crossL1 mod-cli: g-cli-query -> g-cli-authoring 3
+       function:cli/cfiwv.ts:main -> function:cli/cfiwv.ts:cmdArch  [arch 分派]
+       function:cli/cfiwv.ts:main -> function:cli/cfiwv.ts:cmdCodeMap  [codemap 分派]
+       function:cli/cfiwv.ts:cmdMap -> function:cli/cfiwv.ts:cmdMapScaffold  [scaffold 分派]
+  crossL1 mod-cli: g-cli-query -> g-agent 2
+       function:cli/cfiwv.ts:main -> function:cli/cfiwv.ts:cmdSkill  [skill 分派]
+       function:cli/cfiwv.ts:main -> function:cli/cfiwv.ts:cmdContext  [context 分派]
+  sameL1 mod-cli: g-agent -> g-agent 2
+       function:cli/cfiwv.ts:cmdSkill -> function:src/core/skills.ts:installSkills  [安装技能]
+       function:cli/cfiwv.ts:cmdContext -> function:src/mcp/nodeContext.ts:buildNodeContext  [上下文 JSON]
+internal total 33

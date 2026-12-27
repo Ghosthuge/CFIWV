@@ -1,0 +1,162 @@
+# 链路存档格式 cfiwv-trail/1
+# 这是一个"结构完整、可以被人读懂"的样例，不是工具生成物。
+# 符号与行号已在 llama.cpp (b820cc8) 上用 grep 核对；hop 之间的 call 关系尚未经 clangd 验证，
+# 所以 evidence 写的是 "unverified" —— 这正是本格式的价值：不确定就写不确定，不许猜。
+
+schema: cfiwv-trail/1
+id: llama-load-and-decode
+title: llama.cpp 一次加载 + 一次解码的主干
+status: demo                      # demo | recorded | verified
+created_at: "2026-11-18T11:40:00+08:00"
+updated_at: "2026-11-18T11:40:00+08:00"
+
+# root 是符号路径的基准：file 字段一律相对 root，绝对路径只出现在"打开"那一刻。
+root: /path/to/llama.cpp
+modules: ../modules/llama.cpp.modules.yaml
+
+# 展示参数（渲染器可覆盖）
+view:
+  max_nodes: 80
+  max_modules: 24
+  focus_radius: 2
+
+start: 1                          # 第一个 hop 的 i
+
+hops:
+  - i: 1
+    sym: main
+    kind: function                # function|method|class|file|type|config
+    class: null
+    file: tools/cli/main.cpp
+    line: 3                       # 仅提示；打开时由 LSP 现场解析
+    module: cli
+    via: null                     # 起点没有入边
+    evidence: unverified
+    note: 程序入口
+    why: 先确认这个二进制是 llama.cpp 自带 CLI，还是 RK 封装过的 app
+
+  - i: 2
+    sym: llama_backend_init
+    kind: function
+    class: null
+    file: src/llama.cpp
+    line: 89
+    module: api
+    via:
+      from: 1
+      kind: call
+      confidence: unverified
+    evidence: unverified
+    note: 后端初始化
+    why: 推理前必须先注册 CPU/NPU 后端，否则后面的 sched 拿不到 device
+
+  - i: 3
+    sym: llama_model_load_from_file
+    kind: function
+    class: null
+    file: src/llama.cpp
+    line: 426
+    module: api
+    via:
+      from: 2
+      kind: sequence              # 程序顺序，不是调用边 —— 不许画成箭头
+      confidence: human
+    evidence: unverified
+    note: 模型加载唯一入口
+    why: 权重从磁盘到内存的咽喉；后面所有张量都来自这里
+
+  - i: 4
+    sym: llama_model_loader::llama_model_loader
+    kind: method
+    class: llama_model_loader
+    file: src/llama-model-loader.cpp
+    line: 515
+    module: model
+    via:
+      from: 3
+      kind: call
+      confidence: unverified
+    evidence: unverified
+    note: 构造 loader，按 GGUF 元数据分配张量
+    why: 想看"一个 .gguf 是怎么变成 ggml_tensor 的"，就在这个构造函数里
+
+  - i: 5
+    sym: llama_decode
+    kind: function
+    class: null
+    file: src/llama-context.cpp
+    line: 4058
+    module: context
+    via:
+      from: 4
+      kind: sequence
+      confidence: human
+    evidence: unverified
+    note: 对外解码 API
+    why: 加载完成之后的第一次 forward，从这里进上下文层
+
+  - i: 6
+    sym: llama_context::decode
+    kind: method
+    class: llama_context
+    file: src/llama-context.cpp
+    line: 1680
+    module: context
+    via:
+      from: 5
+      kind: call
+      confidence: unverified
+    evidence: unverified
+    note: 组图 + 调度
+    why: 这里是"图"真正被构造的地方，batch 怎么切、图怎么复用都在这
+
+  - i: 7
+    sym: ggml_backend_sched_graph_compute
+    kind: function
+    class: null
+    file: ggml/src/ggml-backend.cpp
+    line: 1883
+    module: backend
+    via:
+      from: 6
+      kind: call
+      confidence: unverified
+    evidence: unverified
+    note: 后端调度器执行整图
+    why: 跨模块的边界；再往里就是算子实现，不再属于 context 的职责
+
+  - i: 8
+    sym: ggml_graph_compute
+    kind: function
+    class: null
+    file: ggml/src/ggml-cpu/ggml-cpu.c
+    line: 3311
+    module: kernels
+    via:
+      from: 7
+      kind: call
+      confidence: unverified
+    evidence: unverified
+    note: CPU 侧图执行
+    why: 想知道"一行 ggml_mul_mat 最后跑在哪个循环里"，终点在这里
+
+# 证不了的东西写在这里，不要写成 TODO。"空着"会被检查器报 TRAIL-NO-UNKNOWNS。
+unknowns:
+  - item: hop 7 是否真的由 llama_context::decode 直接调用
+    why_unresolved: 中间可能隔着 graph_compute / backend_sched 两层间接调用，未跑 LSP 无法确认
+    tried:
+      - provideOutgoingCalls（未执行，demo 数据）
+      - grep 相邻行（未命中直接调用文本）
+  - item: 是否存在 ggml-cpu 的 dispatch 表（函数指针）导致 call 边断开
+    why_unresolved: 函数指针调用 LSP 不产生 outgoing call，需要人工读 dispatch 代码
+    tried: []
+
+evidence:
+  - cmd: "grep -rn 'ggml_graph_compute(' ggml/src/ggml-cpu/ggml-cpu.c"
+    cwd: /path/to/llama.cpp
+    exit: 0
+    summary: 定义在 ggml-cpu.c:3311
+  - cmd: "grep -rn 'llama_model_load_from_file(' src/llama.cpp"
+    cwd: /path/to/llama.cpp
+    exit: 0
+    summary: 定义在 src/llama.cpp:426

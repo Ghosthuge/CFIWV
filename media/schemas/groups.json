@@ -1,0 +1,638 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "CFIWV 画布地图（.cfiwv/groups.yaml）",
+  "type": "object",
+  "required": [
+    "schema"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cfiwv-groups/1"
+    },
+    "summary": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "profile": {
+      "enum": [
+        "plugin",
+        "service",
+        "library",
+        "pipeline",
+        "monolith"
+      ]
+    },
+    "mode": {
+      "enum": [
+        "design",
+        "evidence"
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "description": "限定预算检查跟随的路径（只统计 paths 内的源文件）",
+      "properties": {
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "paths",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "budget_override": {
+      "type": "object",
+      "description": "当实际数量等于声明值时，抑制预算警告",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "roots": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "leafGroups": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "l0": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "edge": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "includes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "bands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "order": {
+            "type": "number"
+          },
+          "color": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "verified_at": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,40}$"
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{7,40}$"
+          },
+          "minProperties": 1
+        }
+      ]
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "symbols": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "description": "一个人工覆盖：label / note / color 是作者写的；file / kind / line / className 是接入时记下的。",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "className": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string"
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "color": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "band": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "layer": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "contract": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "interfaces": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "nonGoals": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "status": {
+            "enum": [
+              "design",
+              "impl",
+              "verified"
+            ]
+          },
+          "satisfies": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "minLength": 1
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "manual",
+              "confirmed"
+            ]
+          },
+          "color": {
+            "type": "string"
+          },
+          "fromHandle": {
+            "enum": [
+              "t",
+              "r",
+              "b",
+              "l"
+            ]
+          },
+          "toHandle": {
+            "enum": [
+              "t",
+              "r",
+              "b",
+              "l"
+            ]
+          },
+          "rationale": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "evidence": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "type",
+          "priority"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[A-Za-z][A-Za-z0-9._-]*$"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "type": {
+            "enum": [
+              "functional",
+              "quality",
+              "constraint"
+            ]
+          },
+          "priority": {
+            "enum": [
+              "must",
+              "should",
+              "could"
+            ]
+          },
+          "acceptance": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "accepted",
+              "done"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "maxItems": 200
+    },
+    "knowledge": {
+      "type": "object",
+      "properties": {
+        "concepts": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "title",
+              "refs",
+              "x",
+              "y"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32,
+                "pattern": "^[A-Za-z][A-Za-z0-9._-]*$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "kind": {
+                "enum": [
+                  "concept",
+                  "quantity",
+                  "formula",
+                  "definition",
+                  "theorem",
+                  "procedure",
+                  "example",
+                  "claim",
+                  "source"
+                ]
+              },
+              "domain": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "expression": {
+                "type": "string",
+                "maxLength": 4000
+              },
+              "unit": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "conditions": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "reasoning": {
+                "type": "string",
+                "maxLength": 8000
+              },
+              "source": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "refs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "maxItems": 100
+              },
+              "x": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 20000
+              },
+              "y": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 20000
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 140,
+                "maximum": 3000
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 70,
+                "maximum": 3000
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "links": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "required": [
+              "from",
+              "to",
+              "label",
+              "rationale"
+            ],
+            "properties": {
+              "from": {
+                "type": "string",
+                "minLength": 1
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "rationale": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "paths": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "sym",
+              "title",
+              "condition",
+              "steps"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32,
+                "pattern": "^[A-Za-z][A-Za-z0-9._-]*$"
+              },
+              "sym": {
+                "type": "string",
+                "minLength": 1
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "condition": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "steps": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 40,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "title",
+                    "line",
+                    "state"
+                  ],
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "line": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 10000000
+                    },
+                    "end": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 10000000
+                    },
+                    "guard": {
+                      "type": "string",
+                      "maxLength": 500
+                    },
+                    "state": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "trace": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "revision": {
+                "type": "string",
+                "pattern": "^([0-9a-f]{64})?$"
+              },
+              "reviewed": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "context",
+          "decision",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[A-Za-z][A-Za-z0-9._-]*$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "context": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "decision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "alternatives": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "consequences": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "accepted",
+              "superseded"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "maxItems": 100
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,2 @@
+canvas-line-check: checked 59 file:line · 0 mismatch
+all file:line mention their symbol on the annotated line (heuristic — still sample-check by hand)

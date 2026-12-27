@@ -1,0 +1,23 @@
+# 示例：主框架图 + 2 个 include 子模块（多 agent 分工的形态参考，不教事实）。
+# 用法：把本目录的 groups.yaml 和 maps/ 一起放到 <target>/.cfiwv/ 下，再把 file:line 换成
+# 你自己仓的真实证据；模块怎么切、id 叫什么按 references/00 的 S0–S6 重新取证。
+#
+# 分工形态：
+#   main owner   → groups.yaml：summary / profile / includes / 跨模块边
+#   agent-task   → maps/task.yaml：mod-task（L2）+ g-task（L1）+ 函数 + 注解 + 自己的 view
+#   agent-eval   → maps/eval.yaml：mod-eval（L2）+ g-eval（L1）+ 函数 + 注解 + 自己的 view
+# 主图不复制子模块内容：L2 主图由合并后的 groups/nodes 生成，边只引用全局 id（group:mod-task）。
+schema: cfiwv-groups/1
+summary: 主框架图只定 L2 与跨模块关系；任务生成与结果评估各由一个 fragment 维护。
+profile: service
+includes:
+  - maps/task.yaml
+  - maps/eval.yaml
+
+# 跨模块关系写在主文件（也可写在任一 fragment）：端点必须是合并后的全局 id。
+# group: 边只在 L1/L2 出现；L0 只画代码符号（nodes + 符号边端点），不会给组端点造占位节点。
+edges:
+  - from: group:mod-task
+    to: group:mod-eval
+    label: 交接
+    rationale: 任务生成后交给结果评估；两个模块互不知道对方内部构件

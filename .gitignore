@@ -1,0 +1,15 @@
+test/fixtures-large.js
+test/large/
+media/dist/
+out/
+node_modules/
+**/.cfiwv/chain-debug.log
+**/.cfiwv/canvas-debug.log
+**/.cfiwv/graph.json
+**/.cfiwv/cache/
+**/.cfiwv/exports/
+**/.cfiwv/local/
+**/.cfiwv/static/
+artifacts/
+*.vsix
+**/.cfiwv/.size-cache

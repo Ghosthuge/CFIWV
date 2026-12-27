@@ -1,0 +1,24 @@
+[
+  {
+    "op": "concept", "id": "weighted", "kind": "formula", "title": "加权平均",
+    "domain": "数学", "expression": "μ = Σ(wᵢ × xᵢ) / Σwᵢ",
+    "description": "每个数值对平均数的贡献由对应权重决定。",
+    "conditions": "各项单位相同，权重非负且总和大于零。",
+    "reasoning": "把每项数值乘以权重。\n将各项乘积求和，再除以权重总和。",
+    "refs": [], "x": 170, "y": 215
+  },
+  {
+    "op": "concept", "id": "grade", "kind": "example", "title": "按学分计算成绩",
+    "domain": "教学", "expression": "(2 × 80 + 3 × 90) / (2 + 3) = 86", "unit": "分",
+    "description": "两门课的学分分别为 2 和 3。", "conditions": "两门课都采用百分制。",
+    "reasoning": "用学分作权重，得到加权总分 430。\n总学分为 5，平均成绩为 86 分。",
+    "refs": ["concept:weighted"], "x": 18, "y": 20
+  },
+  {
+    "op": "concept", "id": "price", "kind": "example", "title": "计算材料平均单价",
+    "domain": "采购", "expression": "(10 × 4 + 30 × 6) / 40 = 5.5", "unit": "元/千克",
+    "description": "两批材料分别为 10 千克、30 千克，单价为 4 元和 6 元。",
+    "reasoning": "用各批质量作权重。\n总价 220 元除以总质量 40 千克，得到平均单价。",
+    "refs": ["concept:weighted"], "x": 324, "y": 20
+  }
+]

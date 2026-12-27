@@ -1,0 +1,1405 @@
+{
+  "schema": "cfiwv-canvas-layout-baseline/2",
+  "note": "P1 布局指标基线（v2 度量 + P1-B 布线；度量与绘制同源，见 scripts/canvas-geometry-check.mjs）。\nexpected.auto 是验收基线：fullLayout() 确定性自动布局，不读本机 .cfiwv/local/layout.json，\n任何 checkout/机器得到同一组数字；B 阶段以它为比较基准。\npositions 是 4ab6435 上 applyModelLayout 的冻结坐标（用户当时看到的画面），expected.reference\n是这组坐标下的指标，只作回归参考帧，不作为 B 的验收基线。\n图来源：本仓库自己的 .cfiwv/groups.yaml（L0 38 函数 / 44 边，L1 12 / 18，L2 5 / 6）。\nL2 按 groups.yaml 的 layer 字段分成 3 条带（宿主层/功能层/支撑层，cluster.js 的 layer 分区）；\nwebview 默认把它们画成带标题的分区面板 + 每个分区内的模块摘要卡 + 每个分区间一条聚合边（×N），\n首屏元素 ≤12；顶栏「展开全部边」/BandPanel「全部展开」可一键恢复旧的全展开视图。\nP1-B 布线：相邻带走唯一空槽（laneStep 18、按 gutter 分道，车道偏移按槽宽 clamp 且同槽不重复）；\n非相邻带沿 band 行间空走廊绕行（freeCorridors + routeAround；窄缝也会生成走廊），端口竖 stub\n按\"同列不共线\"分配 0/±14… 的横向 jog；形状按 交叉/共线重叠/穿带/绕行长度 加权贪心择优。\nreference 帧 bandHits 不为 0 的原因（P1-B 复审后已核实）：13px 窄缝修复后已有走廊，不再被迫跳外环；\n剩余 8 个 bandHits 全部落在唯一互相重叠的 band AABB 对 g-host ↔ g-attach 内（7 个@g-host + 1 个@g-attach），\n是穿过 y1887..2038 重叠区的 stub/step 段；auto 布局各带 AABB 不重叠，bandHits=0。\nC2 硬绕路上限：around 形状同时超过 \"2.5×直线+400\" 与整帧对角线才视为整图巡回（lap）；存在非 lap 形状时禁选，\n全部形状都是 lap 时取最小 length/direct ratio（media/canvas/model.js 的 isDetourLap / DETOUR_CAP_RATIO）。\nauto 帧的全部路由与指标不变（L0 90/0/0 仍是验收线）；reference 帧原本 6068px 的右缘巡回压到 5452px，\n该帧 crossings 69→75 —— 少绕 616px 换 6 个交叉的显式取舍，reference 只作参考帧、不作验收基线。\noracle 段钉了 reference 帧上手工核对的必须计/不计 pair：改布线后必须显式更新，不允许只重算 expected 变绿。\n重新生成：node scripts/canvas-metrics.cjs --emit-fixture test/fixtures/canvas-layout-baseline.json\n（生成器优先复用本文件已提交的 positions，所以干净 clone 上重跑也得到逐字节相同的 fixture）",
+  "oracle": {
+    "note": "reference frame (L0, frozen positions): 手工核对的 pair；改布线后必须显式更新，否则测试失败",
+    "mustCross": [
+      [
+        "edge:function:src/extension.ts:activate->method:src/canvasPanel.ts:CanvasPanel::show",
+        "edge:method:src/canvasPanel.ts:CanvasPanel::onMessage->method:src/canvasPanel.ts:CanvasPanel::buildModelAt"
+      ],
+      [
+        "edge:function:src/extension.ts:activate->method:src/canvasPanel.ts:CanvasPanel::attachFromEditor",
+        "edge:method:src/canvasPanel.ts:CanvasPanel::onMessage->method:src/canvasPanel.ts:CanvasPanel::reload"
+      ],
+      [
+        "edge:function:src/extension.ts:activate->method:src/canvasPanel.ts:CanvasPanel::attachFromEditor",
+        "edge:method:src/canvasPanel.ts:CanvasPanel::onMessage->method:src/canvasPanel.ts:CanvasPanel::buildModelAt"
+      ],
+      [
+        "edge:function:src/extension.ts:activate->method:src/canvasPanel.ts:CanvasPanel::attachFromEditor",
+        "edge:method:src/canvasPanel.ts:CanvasPanel::reload->function:src/core/groups.ts:loadMapDoc"
+      ]
+    ],
+    "mustNotCross": [
+      [
+        "edge:function:src/extension.ts:activate->method:src/canvasPanel.ts:CanvasPanel::show",
+        "edge:function:src/extension.ts:activate->method:src/canvasPanel.ts:CanvasPanel::attachFromEditor"
+      ],
+      [
+        "edge:function:src/extension.ts:activate->method:src/canvasPanel.ts:CanvasPanel::show",
+        "edge:function:src/extension.ts:activate->method:src/codeLens.ts:AttachCodeLensProvider::provideCodeLenses"
+      ],
+      [
+        "edge:function:src/extension.ts:activate->method:src/canvasPanel.ts:CanvasPanel::attachFromEditor",
+        "edge:function:src/extension.ts:activate->method:src/codeLens.ts:AttachCodeLensProvider::provideCodeLenses"
+      ],
+      [
+        "edge:function:src/extension.ts:activate->method:src/canvasPanel.ts:CanvasPanel::show",
+        "edge:method:src/canvasPanel.ts:CanvasPanel::post->function:media/canvas/bridge.js:onMessage"
+      ],
+      [
+        "edge:method:src/canvasPanel.ts:CanvasPanel::show->method:src/canvasPanel.ts:CanvasPanel::reload",
+        "edge:method:src/canvasPanel.ts:CanvasPanel::onMessage->method:src/canvasPanel.ts:CanvasPanel::buildModelAt"
+      ]
+    ],
+    "mustHit": [
+      [
+        "edge:function:src/extension.ts:activate->method:src/canvasPanel.ts:CanvasPanel::attachFromEditor",
+        "g-host"
+      ]
+    ],
+    "mustNotHit": [
+      [
+        "edge:function:src/extension.ts:activate->method:src/canvasPanel.ts:CanvasPanel::show",
+        "g-entry"
+      ],
+      [
+        "edge:method:src/canvasPanel.ts:CanvasPanel::onMessage->method:src/canvasPanel.ts:CanvasPanel::buildModelAt",
+        "g-host"
+      ],
+      [
+        "edge:method:src/canvasPanel.ts:CanvasPanel::onMessage->method:src/canvasPanel.ts:CanvasPanel::buildModelAt",
+        "g-attach"
+      ]
+    ]
+  },
+  "levels": [
+    {
+      "level": 0,
+      "nodes": [
+        {
+          "sym": "function:src/extension.ts:activate",
+          "label": "激活入口",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-entry",
+            "title": "命令注册与激活"
+          }
+        },
+        {
+          "sym": "method:src/codeLens.ts:AttachCodeLensProvider::provideCodeLenses",
+          "label": "接入镜头",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-entry",
+            "title": "命令注册与激活"
+          }
+        },
+        {
+          "sym": "method:src/canvasPanel.ts:CanvasPanel::show",
+          "label": "打开画布",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-host",
+            "title": "画布宿主管线"
+          }
+        },
+        {
+          "sym": "method:src/canvasPanel.ts:CanvasPanel::reload",
+          "label": "重读画布",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-host",
+            "title": "画布宿主管线"
+          }
+        },
+        {
+          "sym": "method:src/canvasPanel.ts:CanvasPanel::post",
+          "label": "投递模型",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-host",
+            "title": "画布宿主管线"
+          }
+        },
+        {
+          "sym": "method:src/canvasPanel.ts:CanvasPanel::model",
+          "label": "取当前模型",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-host",
+            "title": "画布宿主管线"
+          }
+        },
+        {
+          "sym": "method:src/canvasPanel.ts:CanvasPanel::buildModelAt",
+          "label": "组装模型",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-host",
+            "title": "画布宿主管线"
+          }
+        },
+        {
+          "sym": "method:src/canvasPanel.ts:CanvasPanel::onMessage",
+          "label": "报文分发",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-host",
+            "title": "画布宿主管线"
+          }
+        },
+        {
+          "sym": "method:src/canvasPanel.ts:CanvasPanel::attachFromEditor",
+          "label": "接入光标函数",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-attach",
+            "title": "接入解析（光标 → 符号）"
+          }
+        },
+        {
+          "sym": "method:src/canvasPanel.ts:CanvasPanel::resolveFromCursor",
+          "label": "光标定函数",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-attach",
+            "title": "接入解析（光标 → 符号）"
+          }
+        },
+        {
+          "sym": "method:src/canvasPanel.ts:CanvasPanel::resolveAt",
+          "label": "适配器解析",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-attach",
+            "title": "接入解析（光标 → 符号）"
+          }
+        },
+        {
+          "sym": "method:src/canvasPanel.ts:CanvasPanel::attachFocus",
+          "label": "落盘一条接入",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-attach",
+            "title": "接入解析（光标 → 符号）"
+          }
+        },
+        {
+          "sym": "function:src/lang/registry.ts:detectByFile",
+          "label": "按扩展名选语言",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-lang-registry",
+            "title": "适配器注册与符号 id"
+          }
+        },
+        {
+          "sym": "function:src/lang/symbols.ts:symbolId",
+          "label": "生成符号 id",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-lang-registry",
+            "title": "适配器注册与符号 id"
+          }
+        },
+        {
+          "sym": "function:src/cppTarget.ts:resolveFunctionAt",
+          "label": "C++ 光标解析",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-lang-adapter",
+            "title": "适配器实现（C++ 兜底 / TS provider）"
+          }
+        },
+        {
+          "sym": "function:src/cppTarget.ts:enclosingFunctionAt",
+          "label": "文本兜底定位",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-lang-adapter",
+            "title": "适配器实现（C++ 兜底 / TS provider）"
+          }
+        },
+        {
+          "sym": "function:src/lang/typescript.ts:resolveAt",
+          "label": "TS 光标解析",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-lang-adapter",
+            "title": "适配器实现（C++ 兜底 / TS provider）"
+          }
+        },
+        {
+          "sym": "function:src/core/groups.ts:loadMapDoc",
+          "label": "读画布数据",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-canvas-data",
+            "title": "画布数据读写（groups.yaml）"
+          }
+        },
+        {
+          "sym": "function:src/core/groups.ts:addNode",
+          "label": "追加节点",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-canvas-data",
+            "title": "画布数据读写（groups.yaml）"
+          }
+        },
+        {
+          "sym": "function:src/core/groups.ts:updateAnnotation",
+          "label": "写符号注解",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-canvas-data",
+            "title": "画布数据读写（groups.yaml）"
+          }
+        },
+        {
+          "sym": "function:src/core/groups.ts:saveGroups",
+          "label": "原子写分组",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-canvas-data",
+            "title": "画布数据读写（groups.yaml）"
+          }
+        },
+        {
+          "sym": "function:src/core/canvasModel.ts:buildCanvasModel",
+          "label": "建层级模型",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-canvas-model",
+            "title": "层级模型与建组"
+          }
+        },
+        {
+          "sym": "function:src/core/groups.ts:createGroup",
+          "label": "建组",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-canvas-model",
+            "title": "层级模型与建组"
+          }
+        },
+        {
+          "sym": "function:src/core/scenes.ts:loadScenes",
+          "label": "读场景文件",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-scenes",
+            "title": "场景校验与跨层映射"
+          }
+        },
+        {
+          "sym": "function:src/core/scenes.ts:validateScenes",
+          "label": "校验场景",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-scenes",
+            "title": "场景校验与跨层映射"
+          }
+        },
+        {
+          "sym": "function:src/core/lift.ts:buildLiftIndex",
+          "label": "建跨层映射",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-scenes",
+            "title": "场景校验与跨层映射"
+          }
+        },
+        {
+          "sym": "function:src/core/lift.ts:liftBeat",
+          "label": "抬升一拍",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-scenes",
+            "title": "场景校验与跨层映射"
+          }
+        },
+        {
+          "sym": "function:media/canvas/app.jsx:App",
+          "label": "画布根组件",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-webview-entry",
+            "title": "webview 入口与报文桥"
+          }
+        },
+        {
+          "sym": "function:media/canvas/bridge.js:onMessage",
+          "label": "报文订阅",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-webview-entry",
+            "title": "webview 入口与报文桥"
+          }
+        },
+        {
+          "sym": "function:media/canvas/model.js:buildFlowEdges",
+          "label": "生成画布边",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-webview-edges",
+            "title": "图模型与边路由"
+          }
+        },
+        {
+          "sym": "function:media/canvas/edgeTypes.jsx:ChannelEdge",
+          "label": "跨带边组件",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-webview-edges",
+            "title": "图模型与边路由"
+          }
+        },
+        {
+          "sym": "function:media/canvas/routing.js:routeCrossBand",
+          "label": "正交布线",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-webview-edges",
+            "title": "图模型与边路由"
+          }
+        },
+        {
+          "sym": "function:cli/cfiwv.ts:main",
+          "label": "CLI 入口",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-cli",
+            "title": "CLI 入口与子命令"
+          }
+        },
+        {
+          "sym": "function:cli/cfiwv.ts:cmdScene",
+          "label": "场景命令",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-cli",
+            "title": "CLI 入口与子命令"
+          }
+        },
+        {
+          "sym": "function:cli/cfiwv.ts:cmdExplain",
+          "label": "解释命令",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-cli",
+            "title": "CLI 入口与子命令"
+          }
+        },
+        {
+          "sym": "function:src/core/explain.ts:explain",
+          "label": "解释现象",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-explain",
+            "title": "现象解释与静态证据"
+          }
+        },
+        {
+          "sym": "function:src/core/explain.ts:searchAnchors",
+          "label": "检索锚点",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-explain",
+            "title": "现象解释与静态证据"
+          }
+        },
+        {
+          "sym": "function:src/core/staticGraph.ts:loadStaticGraph",
+          "label": "读静态图",
+          "kind": "function",
+          "level": 0,
+          "band": {
+            "id": "g-explain",
+            "title": "现象解释与静态证据"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "edge:function:src/extension.ts:activate->method:src/canvasPanel.ts:CanvasPanel::show",
+          "from": "function:src/extension.ts:activate",
+          "to": "method:src/canvasPanel.ts:CanvasPanel::show",
+          "kind": "manual",
+          "label": "命令 cfiwv.canvasOpen"
+        },
+        {
+          "id": "edge:function:src/extension.ts:activate->method:src/canvasPanel.ts:CanvasPanel::attachFromEditor",
+          "from": "function:src/extension.ts:activate",
+          "to": "method:src/canvasPanel.ts:CanvasPanel::attachFromEditor",
+          "kind": "manual",
+          "label": "命令 cfiwv.attach"
+        },
+        {
+          "id": "edge:function:src/extension.ts:activate->method:src/codeLens.ts:AttachCodeLensProvider::provideCodeLenses",
+          "from": "function:src/extension.ts:activate",
+          "to": "method:src/codeLens.ts:AttachCodeLensProvider::provideCodeLenses",
+          "kind": "manual",
+          "label": "注册 CodeLens"
+        },
+        {
+          "id": "edge:function:src/extension.ts:activate->function:src/lang/registry.ts:detectByFile",
+          "from": "function:src/extension.ts:activate",
+          "to": "function:src/lang/registry.ts:detectByFile",
+          "kind": "manual",
+          "label": "状态栏可见性"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::show->method:src/canvasPanel.ts:CanvasPanel::reload",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::show",
+          "to": "method:src/canvasPanel.ts:CanvasPanel::reload",
+          "kind": "manual",
+          "label": "打开后重读"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::reload->function:src/core/groups.ts:loadMapDoc",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::reload",
+          "to": "function:src/core/groups.ts:loadMapDoc",
+          "kind": "manual",
+          "label": "读真源"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::reload->method:src/canvasPanel.ts:CanvasPanel::post",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::reload",
+          "to": "method:src/canvasPanel.ts:CanvasPanel::post",
+          "kind": "manual",
+          "label": "读后重绘"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::post->method:src/canvasPanel.ts:CanvasPanel::model",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::post",
+          "to": "method:src/canvasPanel.ts:CanvasPanel::model",
+          "kind": "manual",
+          "label": "取模型"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::model->method:src/canvasPanel.ts:CanvasPanel::buildModelAt",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::model",
+          "to": "method:src/canvasPanel.ts:CanvasPanel::buildModelAt",
+          "kind": "manual",
+          "label": "唯一建模路径"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::buildModelAt->function:src/core/canvasModel.ts:buildCanvasModel",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::buildModelAt",
+          "to": "function:src/core/canvasModel.ts:buildCanvasModel",
+          "kind": "manual",
+          "label": "L0/L1 模型"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::buildModelAt->function:src/core/lift.ts:buildLiftIndex",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::buildModelAt",
+          "to": "function:src/core/lift.ts:buildLiftIndex",
+          "kind": "manual",
+          "label": "跨层映射表"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::buildModelAt->function:src/core/scenes.ts:loadScenes",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::buildModelAt",
+          "to": "function:src/core/scenes.ts:loadScenes",
+          "kind": "manual",
+          "label": "读场景"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::buildModelAt->function:src/core/scenes.ts:validateScenes",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::buildModelAt",
+          "to": "function:src/core/scenes.ts:validateScenes",
+          "kind": "manual",
+          "label": "校验场景"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::onMessage->method:src/canvasPanel.ts:CanvasPanel::reload",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::onMessage",
+          "to": "method:src/canvasPanel.ts:CanvasPanel::reload",
+          "kind": "manual",
+          "label": "落盘后重读"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::onMessage->method:src/canvasPanel.ts:CanvasPanel::buildModelAt",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::onMessage",
+          "to": "method:src/canvasPanel.ts:CanvasPanel::buildModelAt",
+          "kind": "manual",
+          "label": "解释用全量 L0"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::onMessage->method:src/canvasPanel.ts:CanvasPanel::attachFocus",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::onMessage",
+          "to": "method:src/canvasPanel.ts:CanvasPanel::attachFocus",
+          "kind": "manual",
+          "label": "pickFunction"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::onMessage->function:src/core/groups.ts:createGroup",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::onMessage",
+          "to": "function:src/core/groups.ts:createGroup",
+          "kind": "manual",
+          "label": "框选建组"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::onMessage->function:src/core/groups.ts:saveGroups",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::onMessage",
+          "to": "function:src/core/groups.ts:saveGroups",
+          "kind": "manual",
+          "label": "保存分组"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::onMessage->function:src/core/explain.ts:explain",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::onMessage",
+          "to": "function:src/core/explain.ts:explain",
+          "kind": "manual",
+          "label": "解释请求"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::onMessage->function:src/core/explain.ts:searchAnchors",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::onMessage",
+          "to": "function:src/core/explain.ts:searchAnchors",
+          "kind": "manual",
+          "label": "现象检索"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::onMessage->function:src/core/staticGraph.ts:loadStaticGraph",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::onMessage",
+          "to": "function:src/core/staticGraph.ts:loadStaticGraph",
+          "kind": "manual",
+          "label": "静态证据"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::attachFromEditor->method:src/canvasPanel.ts:CanvasPanel::resolveFromCursor",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::attachFromEditor",
+          "to": "method:src/canvasPanel.ts:CanvasPanel::resolveFromCursor",
+          "kind": "manual",
+          "label": "光标解析"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::attachFromEditor->method:src/canvasPanel.ts:CanvasPanel::attachFocus",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::attachFromEditor",
+          "to": "method:src/canvasPanel.ts:CanvasPanel::attachFocus",
+          "kind": "manual",
+          "label": "落盘"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::attachFromEditor->method:src/canvasPanel.ts:CanvasPanel::show",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::attachFromEditor",
+          "to": "method:src/canvasPanel.ts:CanvasPanel::show",
+          "kind": "manual",
+          "label": "打开面板"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::attachFromEditor->function:src/core/groups.ts:loadMapDoc",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::attachFromEditor",
+          "to": "function:src/core/groups.ts:loadMapDoc",
+          "kind": "manual",
+          "label": "查是否已接入"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::resolveFromCursor->method:src/canvasPanel.ts:CanvasPanel::resolveAt",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::resolveFromCursor",
+          "to": "method:src/canvasPanel.ts:CanvasPanel::resolveAt",
+          "kind": "manual",
+          "label": "交给适配器"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::resolveAt->function:src/lang/typescript.ts:resolveAt",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::resolveAt",
+          "to": "function:src/lang/typescript.ts:resolveAt",
+          "kind": "manual",
+          "label": "adapter 契约"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::resolveAt->function:src/lang/registry.ts:detectByFile",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::resolveAt",
+          "to": "function:src/lang/registry.ts:detectByFile",
+          "kind": "manual",
+          "label": "兜底选语言"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::attachFocus->function:src/core/groups.ts:addNode",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::attachFocus",
+          "to": "function:src/core/groups.ts:addNode",
+          "kind": "manual",
+          "label": "加节点"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::attachFocus->function:src/core/groups.ts:updateAnnotation",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::attachFocus",
+          "to": "function:src/core/groups.ts:updateAnnotation",
+          "kind": "manual",
+          "label": "写注解"
+        },
+        {
+          "id": "edge:function:src/lang/typescript.ts:resolveAt->function:src/lang/symbols.ts:symbolId",
+          "from": "function:src/lang/typescript.ts:resolveAt",
+          "to": "function:src/lang/symbols.ts:symbolId",
+          "kind": "manual",
+          "label": "生成 id"
+        },
+        {
+          "id": "edge:method:src/canvasPanel.ts:CanvasPanel::post->function:media/canvas/bridge.js:onMessage",
+          "from": "method:src/canvasPanel.ts:CanvasPanel::post",
+          "to": "function:media/canvas/bridge.js:onMessage",
+          "kind": "manual",
+          "label": "postMessage canvas"
+        },
+        {
+          "id": "edge:function:media/canvas/app.jsx:App->function:media/canvas/bridge.js:onMessage",
+          "from": "function:media/canvas/app.jsx:App",
+          "to": "function:media/canvas/bridge.js:onMessage",
+          "kind": "manual",
+          "label": "订阅宿主报文"
+        },
+        {
+          "id": "edge:function:media/canvas/app.jsx:App->function:media/canvas/model.js:buildFlowEdges",
+          "from": "function:media/canvas/app.jsx:App",
+          "to": "function:media/canvas/model.js:buildFlowEdges",
+          "kind": "manual",
+          "label": "模型折成边"
+        },
+        {
+          "id": "edge:function:media/canvas/app.jsx:App->function:src/core/lift.ts:liftBeat",
+          "from": "function:media/canvas/app.jsx:App",
+          "to": "function:src/core/lift.ts:liftBeat",
+          "kind": "manual",
+          "label": "播放时抬升"
+        },
+        {
+          "id": "edge:function:media/canvas/edgeTypes.jsx:ChannelEdge->function:media/canvas/routing.js:routeCrossBand",
+          "from": "function:media/canvas/edgeTypes.jsx:ChannelEdge",
+          "to": "function:media/canvas/routing.js:routeCrossBand",
+          "kind": "manual",
+          "label": "跨带布线"
+        },
+        {
+          "id": "edge:function:cli/cfiwv.ts:main->function:cli/cfiwv.ts:cmdScene",
+          "from": "function:cli/cfiwv.ts:main",
+          "to": "function:cli/cfiwv.ts:cmdScene",
+          "kind": "manual",
+          "label": "scene 子命令"
+        },
+        {
+          "id": "edge:function:cli/cfiwv.ts:main->function:cli/cfiwv.ts:cmdExplain",
+          "from": "function:cli/cfiwv.ts:main",
+          "to": "function:cli/cfiwv.ts:cmdExplain",
+          "kind": "manual",
+          "label": "explain 子命令"
+        },
+        {
+          "id": "edge:function:cli/cfiwv.ts:cmdScene->function:src/core/scenes.ts:loadScenes",
+          "from": "function:cli/cfiwv.ts:cmdScene",
+          "to": "function:src/core/scenes.ts:loadScenes",
+          "kind": "manual",
+          "label": "读场景"
+        },
+        {
+          "id": "edge:function:cli/cfiwv.ts:cmdScene->function:src/core/scenes.ts:validateScenes",
+          "from": "function:cli/cfiwv.ts:cmdScene",
+          "to": "function:src/core/scenes.ts:validateScenes",
+          "kind": "manual",
+          "label": "校验场景"
+        },
+        {
+          "id": "edge:function:cli/cfiwv.ts:cmdScene->function:src/core/lift.ts:buildLiftIndex",
+          "from": "function:cli/cfiwv.ts:cmdScene",
+          "to": "function:src/core/lift.ts:buildLiftIndex",
+          "kind": "manual",
+          "label": "--level 跨层"
+        },
+        {
+          "id": "edge:function:cli/cfiwv.ts:cmdExplain->function:src/core/explain.ts:explain",
+          "from": "function:cli/cfiwv.ts:cmdExplain",
+          "to": "function:src/core/explain.ts:explain",
+          "kind": "manual",
+          "label": "出步骤"
+        },
+        {
+          "id": "edge:function:cli/cfiwv.ts:cmdExplain->function:src/core/explain.ts:searchAnchors",
+          "from": "function:cli/cfiwv.ts:cmdExplain",
+          "to": "function:src/core/explain.ts:searchAnchors",
+          "kind": "manual",
+          "label": "找锚点"
+        },
+        {
+          "id": "edge:function:cli/cfiwv.ts:cmdExplain->function:src/core/staticGraph.ts:loadStaticGraph",
+          "from": "function:cli/cfiwv.ts:cmdExplain",
+          "to": "function:src/core/staticGraph.ts:loadStaticGraph",
+          "kind": "manual",
+          "label": "静态证据"
+        }
+      ],
+      "positions": {
+        "function:src/core/groups.ts:updateAnnotation": [
+          832,
+          1242
+        ],
+        "function:src/extension.ts:activate": [
+          612,
+          1535
+        ],
+        "method:src/codeLens.ts:AttachCodeLensProvider::provideCodeLenses": [
+          1255,
+          1528
+        ],
+        "method:src/canvasPanel.ts:CanvasPanel::show": [
+          1251,
+          1632
+        ],
+        "function:src/lang/registry.ts:detectByFile": [
+          1504,
+          1410
+        ],
+        "method:src/canvasPanel.ts:CanvasPanel::attachFromEditor": [
+          730,
+          1887
+        ],
+        "function:src/core/explain.ts:searchAnchors": [
+          1772,
+          4203
+        ],
+        "function:src/core/staticGraph.ts:loadStaticGraph": [
+          2043,
+          4333
+        ],
+        "method:src/canvasPanel.ts:CanvasPanel::reload": [
+          886,
+          1710
+        ],
+        "method:src/canvasPanel.ts:CanvasPanel::post": [
+          1381,
+          1811
+        ],
+        "method:src/canvasPanel.ts:CanvasPanel::model": [
+          1658,
+          1954
+        ],
+        "method:src/canvasPanel.ts:CanvasPanel::onMessage": [
+          212,
+          1934
+        ],
+        "method:src/canvasPanel.ts:CanvasPanel::resolveFromCursor": [
+          1036,
+          1906
+        ],
+        "method:src/canvasPanel.ts:CanvasPanel::buildModelAt": [
+          1536,
+          1659
+        ],
+        "function:src/core/groups.ts:loadMapDoc": [
+          166,
+          1290
+        ],
+        "function:src/core/groups.ts:saveGroups": [
+          1151,
+          1365
+        ],
+        "function:src/cppTarget.ts:resolveFunctionAt": [
+          -498,
+          4585
+        ],
+        "function:src/cppTarget.ts:enclosingFunctionAt": [
+          -214,
+          4585
+        ],
+        "function:src/lang/typescript.ts:resolveAt": [
+          70,
+          4585
+        ],
+        "function:src/core/canvasModel.ts:buildCanvasModel": [
+          -498,
+          5137
+        ],
+        "function:src/core/groups.ts:createGroup": [
+          -214,
+          5137
+        ],
+        "function:src/core/scenes.ts:loadScenes": [
+          -498,
+          5413
+        ],
+        "function:src/core/scenes.ts:validateScenes": [
+          -214,
+          5413
+        ],
+        "function:src/core/lift.ts:buildLiftIndex": [
+          70,
+          5413
+        ],
+        "function:src/core/lift.ts:liftBeat": [
+          354,
+          5413
+        ],
+        "function:media/canvas/model.js:buildFlowEdges": [
+          1484,
+          5190
+        ],
+        "function:media/canvas/edgeTypes.jsx:ChannelEdge": [
+          1484,
+          5034
+        ],
+        "function:media/canvas/routing.js:routeCrossBand": [
+          1768,
+          5034
+        ],
+        "function:media/canvas/app.jsx:App": [
+          480,
+          5914
+        ],
+        "function:media/canvas/bridge.js:onMessage": [
+          764,
+          5914
+        ],
+        "function:cli/cfiwv.ts:main": [
+          258,
+          6170
+        ],
+        "function:cli/cfiwv.ts:cmdScene": [
+          542,
+          6170
+        ],
+        "function:cli/cfiwv.ts:cmdExplain": [
+          542,
+          6326
+        ],
+        "method:src/canvasPanel.ts:CanvasPanel::resolveAt": [
+          1298,
+          1887
+        ],
+        "method:src/canvasPanel.ts:CanvasPanel::attachFocus": [
+          1014,
+          2043
+        ],
+        "function:src/lang/symbols.ts:symbolId": [
+          1788,
+          1410
+        ],
+        "function:src/core/groups.ts:addNode": [
+          450,
+          1290
+        ],
+        "function:src/core/explain.ts:explain": [
+          1488,
+          4203
+        ]
+      },
+      "expected": {
+        "auto": {
+          "edges": 44,
+          "drawnPaths": 44,
+          "labels": 44,
+          "crossings": 42,
+          "labelOverlaps": 0,
+          "bandHits": 0
+        },
+        "reference": {
+          "edges": 44,
+          "drawnPaths": 44,
+          "labels": 44,
+          "crossings": 71,
+          "labelOverlaps": 0,
+          "bandHits": 7
+        }
+      }
+    },
+    {
+      "level": 1,
+      "nodes": [
+        {
+          "sym": "group:g-entry",
+          "label": "命令注册与激活",
+          "kind": "group",
+          "level": 1,
+          "band": {
+            "id": "mod-host",
+            "title": "扩展宿主（VS Code 集成）"
+          }
+        },
+        {
+          "sym": "group:g-host",
+          "label": "画布宿主管线",
+          "kind": "group",
+          "level": 1,
+          "band": {
+            "id": "mod-host",
+            "title": "扩展宿主（VS Code 集成）"
+          }
+        },
+        {
+          "sym": "group:g-attach",
+          "label": "接入解析（光标 → 符号）",
+          "kind": "group",
+          "level": 1,
+          "band": {
+            "id": "mod-host",
+            "title": "扩展宿主（VS Code 集成）"
+          }
+        },
+        {
+          "sym": "group:g-lang-registry",
+          "label": "适配器注册与符号 id",
+          "kind": "group",
+          "level": 1,
+          "band": {
+            "id": "mod-lang",
+            "title": "语言适配"
+          }
+        },
+        {
+          "sym": "group:g-lang-adapter",
+          "label": "适配器实现（C++ 兜底 / TS provider）",
+          "kind": "group",
+          "level": 1,
+          "band": {
+            "id": "mod-lang",
+            "title": "语言适配"
+          }
+        },
+        {
+          "sym": "group:g-canvas-data",
+          "label": "画布数据读写（groups.yaml）",
+          "kind": "group",
+          "level": 1,
+          "band": {
+            "id": "mod-core",
+            "title": "核心数据（groups.yaml / 模型 / 场景）"
+          }
+        },
+        {
+          "sym": "group:g-canvas-model",
+          "label": "层级模型与建组",
+          "kind": "group",
+          "level": 1,
+          "band": {
+            "id": "mod-core",
+            "title": "核心数据（groups.yaml / 模型 / 场景）"
+          }
+        },
+        {
+          "sym": "group:g-scenes",
+          "label": "场景校验与跨层映射",
+          "kind": "group",
+          "level": 1,
+          "band": {
+            "id": "mod-core",
+            "title": "核心数据（groups.yaml / 模型 / 场景）"
+          }
+        },
+        {
+          "sym": "group:g-webview-entry",
+          "label": "webview 入口与报文桥",
+          "kind": "group",
+          "level": 1,
+          "band": {
+            "id": "mod-render",
+            "title": "画布渲染（webview）"
+          }
+        },
+        {
+          "sym": "group:g-webview-edges",
+          "label": "图模型与边路由",
+          "kind": "group",
+          "level": 1,
+          "band": {
+            "id": "mod-render",
+            "title": "画布渲染（webview）"
+          }
+        },
+        {
+          "sym": "group:g-cli",
+          "label": "CLI 入口与子命令",
+          "kind": "group",
+          "level": 1,
+          "band": {
+            "id": "mod-tooling",
+            "title": "解释与 CLI（离线证据）"
+          }
+        },
+        {
+          "sym": "group:g-explain",
+          "label": "现象解释与静态证据",
+          "kind": "group",
+          "level": 1,
+          "band": {
+            "id": "mod-tooling",
+            "title": "解释与 CLI（离线证据）"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "agg:group:g-entry->group:g-host",
+          "from": "group:g-entry",
+          "to": "group:g-host",
+          "kind": "manual",
+          "n": 1,
+          "label": "命令 cfiwv.canvasOpen"
+        },
+        {
+          "id": "agg:group:g-entry->group:g-attach",
+          "from": "group:g-entry",
+          "to": "group:g-attach",
+          "kind": "manual",
+          "n": 1,
+          "label": "命令 cfiwv.attach"
+        },
+        {
+          "id": "agg:group:g-entry->group:g-lang-registry",
+          "from": "group:g-entry",
+          "to": "group:g-lang-registry",
+          "kind": "manual",
+          "n": 1,
+          "label": "状态栏可见性"
+        },
+        {
+          "id": "agg:group:g-host->group:g-canvas-data",
+          "from": "group:g-host",
+          "to": "group:g-canvas-data",
+          "kind": "manual",
+          "n": 2,
+          "label": "2 条"
+        },
+        {
+          "id": "agg:group:g-host->group:g-canvas-model",
+          "from": "group:g-host",
+          "to": "group:g-canvas-model",
+          "kind": "manual",
+          "n": 2,
+          "label": "2 条"
+        },
+        {
+          "id": "agg:group:g-host->group:g-scenes",
+          "from": "group:g-host",
+          "to": "group:g-scenes",
+          "kind": "manual",
+          "n": 3,
+          "label": "3 条"
+        },
+        {
+          "id": "agg:group:g-host->group:g-attach",
+          "from": "group:g-host",
+          "to": "group:g-attach",
+          "kind": "manual",
+          "n": 1,
+          "label": "pickFunction"
+        },
+        {
+          "id": "agg:group:g-host->group:g-explain",
+          "from": "group:g-host",
+          "to": "group:g-explain",
+          "kind": "manual",
+          "n": 3,
+          "label": "3 条"
+        },
+        {
+          "id": "agg:group:g-attach->group:g-host",
+          "from": "group:g-attach",
+          "to": "group:g-host",
+          "kind": "manual",
+          "n": 1,
+          "label": "打开面板"
+        },
+        {
+          "id": "agg:group:g-attach->group:g-canvas-data",
+          "from": "group:g-attach",
+          "to": "group:g-canvas-data",
+          "kind": "manual",
+          "n": 3,
+          "label": "3 条"
+        },
+        {
+          "id": "agg:group:g-attach->group:g-lang-adapter",
+          "from": "group:g-attach",
+          "to": "group:g-lang-adapter",
+          "kind": "manual",
+          "n": 1,
+          "label": "adapter 契约"
+        },
+        {
+          "id": "agg:group:g-attach->group:g-lang-registry",
+          "from": "group:g-attach",
+          "to": "group:g-lang-registry",
+          "kind": "manual",
+          "n": 1,
+          "label": "兜底选语言"
+        },
+        {
+          "id": "agg:group:g-lang-adapter->group:g-lang-registry",
+          "from": "group:g-lang-adapter",
+          "to": "group:g-lang-registry",
+          "kind": "manual",
+          "n": 1,
+          "label": "生成 id"
+        },
+        {
+          "id": "agg:group:g-host->group:g-webview-entry",
+          "from": "group:g-host",
+          "to": "group:g-webview-entry",
+          "kind": "manual",
+          "n": 1,
+          "label": "postMessage canvas"
+        },
+        {
+          "id": "agg:group:g-webview-entry->group:g-webview-edges",
+          "from": "group:g-webview-entry",
+          "to": "group:g-webview-edges",
+          "kind": "manual",
+          "n": 1,
+          "label": "模型折成边"
+        },
+        {
+          "id": "agg:group:g-webview-entry->group:g-scenes",
+          "from": "group:g-webview-entry",
+          "to": "group:g-scenes",
+          "kind": "manual",
+          "n": 1,
+          "label": "播放时抬升"
+        },
+        {
+          "id": "agg:group:g-cli->group:g-scenes",
+          "from": "group:g-cli",
+          "to": "group:g-scenes",
+          "kind": "manual",
+          "n": 3,
+          "label": "3 条"
+        },
+        {
+          "id": "agg:group:g-cli->group:g-explain",
+          "from": "group:g-cli",
+          "to": "group:g-explain",
+          "kind": "manual",
+          "n": 3,
+          "label": "3 条"
+        }
+      ],
+      "positions": {
+        "group:g-entry": [
+          1,
+          39
+        ],
+        "group:g-host": [
+          817,
+          165
+        ],
+        "group:g-attach": [
+          315,
+          278
+        ],
+        "group:g-canvas-model": [
+          320,
+          1245
+        ],
+        "group:g-webview-edges": [
+          844,
+          -199
+        ],
+        "group:g-webview-entry": [
+          329,
+          -273
+        ],
+        "group:g-lang-registry": [
+          1041,
+          1501
+        ],
+        "group:g-lang-adapter": [
+          757,
+          1501
+        ],
+        "group:g-cli": [
+          757,
+          1933
+        ],
+        "group:g-explain": [
+          1041,
+          1933
+        ],
+        "group:g-canvas-data": [
+          36,
+          1245
+        ],
+        "group:g-scenes": [
+          604,
+          1245
+        ]
+      },
+      "expected": {
+        "auto": {
+          "edges": 18,
+          "drawnPaths": 18,
+          "labels": 18,
+          "crossings": 4,
+          "labelOverlaps": 0,
+          "bandHits": 0
+        },
+        "reference": {
+          "edges": 18,
+          "drawnPaths": 18,
+          "labels": 18,
+          "crossings": 9,
+          "labelOverlaps": 0,
+          "bandHits": 0
+        }
+      }
+    },
+    {
+      "level": 2,
+      "nodes": [
+        {
+          "sym": "group:mod-host",
+          "label": "扩展宿主（VS Code 集成）",
+          "kind": "group",
+          "level": 2,
+          "layer": "host"
+        },
+        {
+          "sym": "group:mod-lang",
+          "label": "语言适配",
+          "kind": "group",
+          "level": 2,
+          "layer": "feature"
+        },
+        {
+          "sym": "group:mod-core",
+          "label": "核心数据（groups.yaml / 模型 / 场景）",
+          "kind": "group",
+          "level": 2,
+          "layer": "feature"
+        },
+        {
+          "sym": "group:mod-render",
+          "label": "画布渲染（webview）",
+          "kind": "group",
+          "level": 2,
+          "layer": "feature"
+        },
+        {
+          "sym": "group:mod-tooling",
+          "label": "解释与 CLI（离线证据）",
+          "kind": "group",
+          "level": 2,
+          "layer": "support"
+        }
+      ],
+      "edges": [
+        {
+          "id": "agg:group:mod-host->group:mod-lang",
+          "from": "group:mod-host",
+          "to": "group:mod-lang",
+          "kind": "manual",
+          "n": 3,
+          "label": "3 条"
+        },
+        {
+          "id": "agg:group:mod-host->group:mod-core",
+          "from": "group:mod-host",
+          "to": "group:mod-core",
+          "kind": "manual",
+          "n": 10,
+          "label": "10 条"
+        },
+        {
+          "id": "agg:group:mod-host->group:mod-tooling",
+          "from": "group:mod-host",
+          "to": "group:mod-tooling",
+          "kind": "manual",
+          "n": 3,
+          "label": "3 条"
+        },
+        {
+          "id": "agg:group:mod-host->group:mod-render",
+          "from": "group:mod-host",
+          "to": "group:mod-render",
+          "kind": "manual",
+          "n": 1,
+          "label": "postMessage canvas"
+        },
+        {
+          "id": "agg:group:mod-render->group:mod-core",
+          "from": "group:mod-render",
+          "to": "group:mod-core",
+          "kind": "manual",
+          "n": 1,
+          "label": "播放时抬升"
+        },
+        {
+          "id": "agg:group:mod-tooling->group:mod-core",
+          "from": "group:mod-tooling",
+          "to": "group:mod-core",
+          "kind": "manual",
+          "n": 3,
+          "label": "3 条"
+        }
+      ],
+      "positions": {
+        "group:mod-core": [
+          171,
+          118
+        ],
+        "group:mod-lang": [
+          170,
+          532
+        ],
+        "group:mod-render": [
+          598,
+          237
+        ],
+        "group:mod-tooling": [
+          -248,
+          230
+        ],
+        "group:mod-host": [
+          170,
+          363
+        ]
+      },
+      "expected": {
+        "auto": {
+          "edges": 6,
+          "drawnPaths": 6,
+          "labels": 6,
+          "crossings": 0,
+          "labelOverlaps": 0,
+          "bandHits": 0
+        },
+        "reference": {
+          "edges": 6,
+          "drawnPaths": 6,
+          "labels": 6,
+          "crossings": 0,
+          "labelOverlaps": 0,
+          "bandHits": 0
+        }
+      }
+    }
+  ]
+}

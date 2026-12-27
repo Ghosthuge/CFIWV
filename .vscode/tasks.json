@@ -1,0 +1,11 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build canvas",
+      "type": "shell",
+      "command": "node scripts/build-canvas.js",
+      "problemMatcher": []
+    }
+  ]
+}

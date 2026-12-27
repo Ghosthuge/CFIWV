@@ -1,0 +1,643 @@
+schema: cfiwv-groups/1
+profile: plugin
+summary: "把 C/C++ 与 TS/JS 源码接成可提交、可校验、可播放、可交给 AI 协作的分层架构画布。"
+bands:
+  - { id: entry, title: 交互与自动化, order: 1 }
+  - { id: core, title: 共享核心, order: 2 }
+  - { id: analysis, title: 源码分析, order: 3 }
+symbols:
+  function:src/extension.ts:activate:
+    file: src/extension.ts
+    label: "扩展激活"
+    note: "创建面板与 CodeLens，注册命令/事件/地图诊断；注册失败不解析、不落盘"
+    line: 39
+  method:src/codeLens.ts:AttachCodeLensProvider::provideCodeLenses:
+    file: src/codeLens.ts
+    label: "接入镜头"
+    note: "为受支持文档的每个函数给出「接入画布」；关闭开关或无适配器时返回空"
+    line: 37
+  function:src/mapDiagnostics.ts:registerMapDiagnostics:
+    file: src/mapDiagnostics.ts
+    label: "地图诊断"
+    note: "在扩展宿主校验 .cfiwv YAML 并写 Problems；异常只保留上个结果，不拖垮扩展"
+    line: 15
+  method:src/canvasPanel.ts:CanvasPanel::show:
+    file: src/canvasPanel.ts
+    label: "打开画布"
+    note: "无工作区根提示退出；已有面板则 reveal+reload，否则创建 webview 并重读"
+    line: 232
+  method:src/canvasPanel.ts:CanvasPanel::reload:
+    file: src/canvasPanel.ts
+    label: "重读画布"
+    note: "读合并图/视图/坐标并投递模型；YAML 坏保留错误，读不到退空画布但不静默"
+    line: 385
+  method:src/canvasPanel.ts:CanvasPanel::post:
+    file: src/canvasPanel.ts
+    label: "投递模型"
+    note: "取当前层模型并 postMessage 给 webview；没有面板时直接返回"
+    line: 1029
+  method:src/canvasPanel.ts:CanvasPanel::onMessage:
+    file: src/canvasPanel.ts
+    label: "报文分发"
+    note: "分发 webview 报文到建组/写盘/解释/选区；写盘失败回传错误，不乱改数据"
+    line: 1060
+  method:src/canvasPanel.ts:CanvasPanel::attachFromEditor:
+    file: src/canvasPanel.ts
+    label: "接入光标函数"
+    note: "代码优先跟随定义，再定位所在函数。文档从当前选区或段落提取待审卡片"
+    line: 280
+  function:src/lang/registry.ts:forDocument:
+    file: src/lang/registry.ts
+    label: "按文档选适配器"
+    note: "先按 languageId、再按文件名选适配器；没有就返回 undefined"
+    line: 87
+  function:src/lang/registry.ts:detectByFile:
+    file: src/lang/registry.ts
+    label: "按扩展名选语言"
+    note: "按扩展名选语言适配器；未知扩展名返回 undefined，不做内容嗅探"
+    line: 60
+  function:src/lang/symbols.ts:symbolId:
+    file: src/lang/symbols.ts
+    label: "生成符号 id"
+    note: "由 kind/相对路径/作用域生成规范符号 id；只拼装，不校验文件存在"
+    line: 9
+  function:src/cppTarget.ts:resolveFunctionAt:
+    file: src/cppTarget.ts
+    label: "C++ 光标解析"
+    note: "Document Symbols 优先、文本闭包兜底解析光标函数；解析不到返回 undefined"
+    line: 282
+  function:src/lang/typescript.ts:resolveAt:
+    file: src/lang/typescript.ts
+    label: "TS 光标解析"
+    note: "只用 Document Symbols provider 解析可调用符号；缺失/错误/非函数返回 reason"
+    line: 97
+  function:src/core/facts.ts:buildFacts:
+    file: src/core/facts.ts
+    label: "组装事实流水线"
+    note: "串起扫描→解析→建图→IR 的事实流水线；解析失败记错跳过，不假装全覆盖"
+    line: 45
+  function:src/core/scan.ts:scanFiles:
+    file: src/core/scan.ts
+    label: "扫描源文件"
+    note: "按 include/exclude/.gitignore 扫描并返回确定序源文件；空扫描由上层告警"
+    line: 222
+  function:src/parser/index.ts:parseSource:
+    file: src/parser/index.ts
+    label: "解析单文件"
+    note: "用 tree-sitter 单文件抽取符号/调用/包含；解析异常抛给调用方记录"
+    line: 75
+  function:src/graph/builder.ts:buildGraph:
+    file: src/graph/builder.ts
+    label: "建符号调用图"
+    note: "把 ParsedFile 按名字解析合并成 GraphData；不确定的调用先标 uncertain，IR 再转 needs-review"
+    line: 91
+  function:src/core/ir.ts:buildIR:
+    file: src/core/ir.ts
+    label: "生成 IR"
+    note: "GraphData 转 symbol 形状的 IR 并挂模块归属；没有模块时标 unassigned"
+    line: 114
+  function:src/core/project.ts:projectIR:
+    file: src/core/project.ts
+    label: "静态分层投影"
+    note: "从 IR 生成 W/I/F/C 静态投影；无模块/无焦点等拒绝时返回空投影和原因"
+    line: 788
+  function:src/core/staticGraph.ts:loadStaticGraph:
+    file: src/core/staticGraph.ts
+    label: "读静态调用证据"
+    note: "读取并校验离线调用图证据；坏文件返回 error 字段，不抛异常"
+    line: 39
+  function:src/core/groups.ts:loadMapDoc:
+    file: src/core/groups.ts
+    label: "读合并画布真源"
+    note: "读主文件并深度优先合并 maps/*.yaml；缺失/环/重复 id 进 errors，不静默覆盖"
+    line: 1250
+  function:src/core/groups.ts:saveGroups:
+    file: src/core/groups.ts
+    label: "原子写分组"
+    note: "tmp+rename 写回 groups.yaml 并保留未知字段；写失败抛 MapWriteError"
+    line: 490
+  function:src/core/canvasModel.ts:buildCanvasModel:
+    file: src/core/canvasModel.ts
+    label: "构建画布模型"
+    note: "纯函数把真源+坐标+层级折成 CanvasModel（节点/聚合边/面包屑）；不读写盘"
+    line: 816
+  function:src/core/lift.ts:buildLiftIndex:
+    file: src/core/lift.ts
+    label: "建跨层索引"
+    note: "为 L0 模型建 sym→各级组的跨层映射；空模型返回空表"
+    line: 46
+  function:src/core/groupProjection.ts:projectGroupsForRoot:
+    file: src/core/groupProjection.ts
+    label: "模块/构件投影"
+    note: "读 groups.yaml 与记录跳转生成 W/I 投影；无分组拒绝并给可操作提示"
+    line: 329
+  function:src/core/scenes2.ts:validateScenes2:
+    file: src/core/scenes2.ts
+    label: "校验场景 v2"
+    note: "校验 v2 场景的帧/步/符号/层级；error 剔除该场景，warn 仍可播"
+    line: 188
+  function:src/core/views.ts:validateViews:
+    file: src/core/views.ts
+    label: "校验图定义"
+    note: "校验 views.yaml 的同层节点引用与边；非法定义报错，不进入渲染"
+    line: 263
+  function:src/core/viewProject.ts:projectView:
+    file: src/core/viewProject.ts
+    label: "投影一张图"
+    note: "把一张图定义投影成 ViewSpec（lane/node/edge）；不复制节点、不写坐标"
+    line: 167
+  function:src/core/explain.ts:explain:
+    file: src/core/explain.ts
+    label: "解释现象"
+    note: "从锚点沿有向边走成有序步骤并汇总各层；锚点不在图上写 unknowns，不编步骤"
+    line: 141
+  function:src/core/codeMap.ts:validateCodeMap:
+    file: src/core/codeMap.ts
+    label: "校验目录分配"
+    note: "校验 code-map 的模块 id/路径/重复与安全；报告不合法的目录决定"
+    line: 168
+  function:src/core/codeMap.ts:planScaffold:
+    file: src/core/codeMap.ts
+    label: "规划代码骨架"
+    note: "按 code-map 报告规划要创建的目录/骨架文件；只规划不写盘"
+    line: 346
+  function:src/core/codeMap.ts:applyScaffold:
+    file: src/core/codeMap.ts
+    label: "创建骨架文件"
+    note: "按计划创建缺失目录/文件，已有文件永不覆盖；写失败留 issues"
+    line: 402
+  function:src/core/scaffold.ts:planMapScaffold:
+    file: src/core/scaffold.ts
+    label: "起草节点/符号"
+    note: "从 IR 起草 nodes/symbols（只机械字段）；不写 label/note/组归属"
+    line: 129
+  function:src/core/archDoc.ts:buildArchDoc:
+    file: src/core/archDoc.ts
+    label: "生成架构文档"
+    note: "由 groups.yaml + code-map 生成 docs/arch 文件集；生成物重写，手写模板不覆盖"
+    line: 160
+  function:src/core/canvasCheck.ts:runCanvasCheck:
+    file: src/core/canvasCheck.ts
+    label: "结构门禁"
+    note: "跑双根结构门禁（归属/边/模型/场景/预算/漂移）；有 error 则 exit 1，不给假 OK"
+    line: 273
+  function:src/core/mapDoctor.ts:doctorMap:
+    file: src/core/mapDoctor.ts
+    label: "跨文件一致性"
+    note: "查 groups 与 layout/view/scenes 间失效 id 引用；只报告并给修法，不改文件"
+    line: 157
+  function:src/core/schemaCheck.ts:validateMapFiles:
+    file: src/core/schemaCheck.ts
+    label: "校验手写 YAML"
+    note: "用同一份 JSON Schema 校验手写 .cfiwv/*.yaml；抓拼错键和形状错"
+    line: 247
+  function:src/core/designRules.ts:designIssues:
+    file: src/core/designRules.ts
+    label: "设计态规则"
+    note: "检查设计态职责/接口/非目标/契约/理由齐全；缺字段报 error/warn"
+    line: 194
+  function:src/core/relocate.ts:relocateSymbol:
+    file: src/core/relocate.ts
+    label: "迁移符号 id"
+    note: "批量迁移符号 id 或路径前缀并改写所有引用文件；先备份，默认 dry-run"
+    line: 205
+  function:src/core/alias.ts:applyAliasesToMap:
+    file: src/core/alias.ts
+    label: "回写别名引用"
+    note: "按别名表把长 id 回写为 $name，可重复执行；不碰 local/*.json"
+    line: 566
+  function:media/canvas/model.js:buildFlowNodes:
+    file: media/canvas/model.js
+    label: "装配流程节点"
+    note: "把模型节点折叠成 React Flow 节点与折叠 stub；不读磁盘"
+    line: 235
+  function:media/canvas/model.js:buildFlowEdges:
+    file: media/canvas/model.js
+    label: "装配流程边"
+    note: "生成流程边、聚合边并分配跨带 lane；悬空端点不进图"
+    line: 455
+  function:media/canvas/routing.js:routeCrossBand:
+    file: media/canvas/routing.js
+    label: "跨带正交布线"
+    note: "计算跨带边的正交走廊/行缝路径；极端布局也不绕出画布"
+    line: 318
+  function:media/canvas/app.jsx:App:
+    file: media/canvas/app.jsx
+    label: "画布根组件"
+    note: "画布根组件：订阅宿主模型、选区/布局/场景状态并驱动重绘；渲染崩溃有边界兜底"
+    line: 160
+  function:media/canvas/bridge.js:onMessage:
+    file: media/canvas/bridge.js
+    label: "订阅宿主报文"
+    note: "订阅 webview 报文；单个 handler 抛错只记录，不拖垮其余"
+    line: 67
+  function:media/canvas/viewDock.jsx:ViewDock:
+    file: media/canvas/viewDock.jsx
+    label: "底部图栏"
+    note: "底部图栏：展示当前步的 ViewSpec，可折叠/拖高；不挤压画布到最小高度以下"
+    line: 29
+  function:media/canvas/viewRender.jsx:ViewSvg:
+    file: media/canvas/viewRender.jsx
+    label: "绘制图视图"
+    note: "按 ViewSpec 画泳道/时序/调用流/框架 SVG 并回链节点；空 spec 不报错"
+    line: 112
+  function:cli/cfiwv.ts:main:
+    file: cli/cfiwv.ts
+    label: "CLI 入口"
+    note: "解析 argv 分派 index/map/explain/skill/context 等命令；未知命令 exit 2"
+    line: 3999
+  function:cli/cfiwv.ts:cmdMap:
+    file: cli/cfiwv.ts
+    label: "map 子命令分派"
+    note: "分派 map 的 doctor/schema/CRUD/scaffold/check/drift 与 W/I/F/C 投影；W/I 读分组、F/C 走 IR，拒绝时 exit 2"
+    line: 2261
+  function:cli/cfiwv.ts:cmdMapCheck:
+    file: cli/cfiwv.ts
+    label: "结构校验命令"
+    note: "把参数还原成 runCanvasCheck 的 argv 并跑结构门禁；结果原样返回"
+    line: 2116
+  function:cli/cfiwv.ts:cmdExplain:
+    file: cli/cfiwv.ts
+    label: "解释命令"
+    note: "explain 的 anchor/search/verify 三种模式；缺锚点或校验失败返回非 0"
+    line: 3661
+  function:cli/cfiwv.ts:cmdMapScaffold:
+    file: cli/cfiwv.ts
+    label: "节点起草命令"
+    note: "从 IR 规划并（--write 时）写回节点与符号；默认 dry-run 展示计划"
+    line: 2017
+  function:cli/cfiwv.ts:cmdCodeMap:
+    file: cli/cfiwv.ts
+    label: "目录映射命令"
+    note: "校验 code-map 或按计划 scaffold 目录/骨架；不合法不写，默认 dry-run"
+    line: 3414
+  function:cli/cfiwv.ts:cmdArch:
+    file: cli/cfiwv.ts
+    label: "架构文档命令"
+    note: "生成/检查 docs/arch；arch scaffold 转交 codemap；--check 有生成物漂移时 exit 1（模板缺失只提示）"
+    line: 3458
+  function:cli/cfiwv.ts:cmdSkill:
+    file: cli/cfiwv.ts
+    label: "技能管理命令"
+    note: "列出/安装/校验 skills；冲突或漂移返回 1 并列出差异"
+    line: 3834
+  function:cli/cfiwv.ts:cmdContext:
+    file: cli/cfiwv.ts
+    label: "上下文命令"
+    note: "读选区或显式 sym/edge 输出 node/edge 上下文 JSON；不在图上 exit 2"
+    line: 3930
+  function:src/core/skills.ts:installSkills:
+    file: src/core/skills.ts
+    label: "安装技能副本"
+    note: "把技能从 checkout 复制到目标目录；冲突不覆盖，汇总 installed/skipped/conflicts"
+    line: 240
+  function:src/mcp/nodeContext.ts:buildNodeContext:
+    file: src/mcp/nodeContext.ts
+    label: "生成节点上下文"
+    note: "按地图/邻居/注释组装只读节点上下文并脱敏；节点不在图上返回 undefined"
+    line: 600
+  function:src/mcp/selection.ts:writeSelection:
+    file: src/mcp/selection.ts
+    label: "写选区上下文"
+    note: "原子写工作区+全局 ai-selection.json（0700/0600）；失败由宿主记日志"
+    line: 273
+nodes:
+  - $activate
+  - method:src/codeLens.ts:AttachCodeLensProvider::provideCodeLenses
+  - function:src/mapDiagnostics.ts:registerMapDiagnostics
+  - method:src/canvasPanel.ts:CanvasPanel::show
+  - $reload
+  - $post
+  - $onMessage
+  - $attachFromEditor
+  - function:src/lang/registry.ts:forDocument
+  - function:src/lang/registry.ts:detectByFile
+  - function:src/lang/symbols.ts:symbolId
+  - function:src/cppTarget.ts:resolveFunctionAt
+  - function:src/lang/typescript.ts:resolveAt
+  - $buildFacts
+  - function:src/core/scan.ts:scanFiles
+  - function:src/parser/index.ts:parseSource
+  - function:src/graph/builder.ts:buildGraph
+  - function:src/core/ir.ts:buildIR
+  - function:src/core/project.ts:projectIR
+  - function:src/core/staticGraph.ts:loadStaticGraph
+  - function:src/core/groups.ts:loadMapDoc
+  - function:src/core/groups.ts:saveGroups
+  - $buildCanvasModel
+  - function:src/core/lift.ts:buildLiftIndex
+  - function:src/core/groupProjection.ts:projectGroupsForRoot
+  - function:src/core/scenes2.ts:validateScenes2
+  - function:src/core/views.ts:validateViews
+  - function:src/core/viewProject.ts:projectView
+  - function:src/core/explain.ts:explain
+  - function:src/core/codeMap.ts:validateCodeMap
+  - function:src/core/codeMap.ts:planScaffold
+  - function:src/core/codeMap.ts:applyScaffold
+  - function:src/core/scaffold.ts:planMapScaffold
+  - function:src/core/archDoc.ts:buildArchDoc
+  - $runCanvasCheck
+  - function:src/core/mapDoctor.ts:doctorMap
+  - function:src/core/schemaCheck.ts:validateMapFiles
+  - function:src/core/designRules.ts:designIssues
+  - function:src/core/relocate.ts:relocateSymbol
+  - function:src/core/alias.ts:applyAliasesToMap
+  - function:media/canvas/model.js:buildFlowNodes
+  - function:media/canvas/model.js:buildFlowEdges
+  - function:media/canvas/routing.js:routeCrossBand
+  - $App
+  - function:media/canvas/bridge.js:onMessage
+  - function:media/canvas/viewDock.jsx:ViewDock
+  - function:media/canvas/viewRender.jsx:ViewSvg
+  - function:cli/cfiwv.ts:main
+  - function:cli/cfiwv.ts:cmdMap
+  - function:cli/cfiwv.ts:cmdMapCheck
+  - $cmdExplain
+  - $cmdMapScaffold
+  - function:cli/cfiwv.ts:cmdCodeMap
+  - function:cli/cfiwv.ts:cmdArch
+  - function:cli/cfiwv.ts:cmdSkill
+  - function:cli/cfiwv.ts:cmdContext
+  - function:src/core/skills.ts:installSkills
+  - function:src/mcp/nodeContext.ts:buildNodeContext
+  - function:src/mcp/selection.ts:writeSelection
+groups:
+  - id: g-host-entry
+    title: "命令、CodeLens 与诊断注册"
+    level: 1
+    members:
+      - $activate
+      - method:src/codeLens.ts:AttachCodeLensProvider::provideCodeLenses
+      - function:src/mapDiagnostics.ts:registerMapDiagnostics
+    description: "注册命令、CodeLens 与地图诊断；只做入口挂载，解析和落盘交给面板与核心"
+  - id: g-host-panel
+    title: "画布面板托管与接入"
+    level: 1
+    members:
+      - method:src/canvasPanel.ts:CanvasPanel::show
+      - $reload
+      - $post
+      - $onMessage
+      - $attachFromEditor
+    description: "托管 webview 画布面板：接入、重读、建模与报文分发；坏数据留在画布提示，不静默清空"
+  - id: g-lang-registry
+    title: "语言注册与规范符号 id"
+    level: 1
+    members:
+      - function:src/lang/registry.ts:forDocument
+      - function:src/lang/registry.ts:detectByFile
+      - function:src/lang/symbols.ts:symbolId
+    description: "统一语言注册表与符号 id 生成；新增语言只改注册表，不让宿主硬编码语言"
+  - id: g-lang-resolve
+    title: "光标解析与定义兜底"
+    level: 1
+    members:
+      - function:src/cppTarget.ts:resolveFunctionAt
+      - function:src/lang/typescript.ts:resolveAt
+    description: "把光标解析成函数/类方法；C++ 允许文本兜底，TS 只信 provider，失败返回原因"
+  - id: g-facts-source
+    title: "源文件扫描与事实汇编"
+    level: 1
+    members:
+      - $buildFacts
+      - function:src/core/scan.ts:scanFiles
+    description: "按配置与忽略规则扫描源文件并串联事实流水线；空扫描要告警，不产出假事实"
+  - id: g-facts-graph
+    title: "解析、建图、IR 与静态投影"
+    level: 1
+    members:
+      - function:src/parser/index.ts:parseSource
+      - function:src/graph/builder.ts:buildGraph
+      - function:src/core/ir.ts:buildIR
+      - function:src/core/project.ts:projectIR
+      - function:src/core/staticGraph.ts:loadStaticGraph
+    description: "解析 C/C++、建符号图与 IR 并产出静态投影/证据；解析不了的文件记入 unknowns"
+  - id: g-map-core
+    title: "真源读写、分层模型与投影"
+    level: 1
+    members:
+      - function:src/core/groups.ts:loadMapDoc
+      - function:src/core/groups.ts:saveGroups
+      - $buildCanvasModel
+      - function:src/core/lift.ts:buildLiftIndex
+      - function:src/core/groupProjection.ts:projectGroupsForRoot
+    description: "读合并真源、构建分层模型/跨层索引与分组投影；数据坏了给空段并保留错误，不乱写"
+  - id: g-scene-views
+    title: "场景、视图与现象解释"
+    level: 1
+    members:
+      - function:src/core/scenes2.ts:validateScenes2
+      - function:src/core/views.ts:validateViews
+      - function:src/core/viewProject.ts:projectView
+      - function:src/core/explain.ts:explain
+    description: "校验并投影场景与图为可播放/可渲染规格，并基于模型做现象解释；引用不存在的节点直接报错"
+  - id: g-design-build
+    title: "设计态、骨架与架构文档"
+    level: 1
+    members:
+      - function:src/core/codeMap.ts:validateCodeMap
+      - function:src/core/codeMap.ts:planScaffold
+      - function:src/core/codeMap.ts:applyScaffold
+      - function:src/core/scaffold.ts:planMapScaffold
+      - function:src/core/archDoc.ts:buildArchDoc
+    description: "校验目录分配、起草 IR 节点、生成代码骨架与架构文档；已有文件不覆盖，方案不合法不落盘"
+  - id: g-design-verify
+    title: "门禁、设计与跨文件一致性"
+    level: 1
+    members:
+      - $runCanvasCheck
+      - function:src/core/mapDoctor.ts:doctorMap
+      - function:src/core/schemaCheck.ts:validateMapFiles
+      - function:src/core/designRules.ts:designIssues
+    description: "跑结构门禁、设计规则、跨文件一致性与 schema 诊断；发现断链/越界必须报 error 而不是假通过"
+  - id: g-design-evolve
+    title: "符号迁移与别名回写"
+    level: 1
+    members:
+      - function:src/core/relocate.ts:relocateSymbol
+      - function:src/core/alias.ts:applyAliasesToMap
+    description: "批量演进工具：迁移符号 id 或回写别名，并改写所有引用文件；默认 dry-run 并先备份"
+  - id: g-render-flow
+    title: "模型装配与跨带布线"
+    level: 1
+    members:
+      - function:media/canvas/model.js:buildFlowNodes
+      - function:media/canvas/model.js:buildFlowEdges
+      - function:media/canvas/routing.js:routeCrossBand
+    description: "把 CanvasModel 折成 React Flow 节点/边，做折叠聚合与跨带正交布线；不读磁盘"
+  - id: g-render-panels
+    title: "画布根组件与底部图栏"
+    level: 1
+    members:
+      - $App
+      - function:media/canvas/bridge.js:onMessage
+      - function:media/canvas/viewDock.jsx:ViewDock
+      - function:media/canvas/viewRender.jsx:ViewSvg
+    description: "画布根组件与图栏：订阅宿主模型、渲染底部图栏与 SVG 视图；渲染崩溃不拖垮整面板"
+  - id: g-cli-query
+    title: "CLI 入口与 map 子命令分派"
+    level: 1
+    members:
+      - function:cli/cfiwv.ts:main
+      - function:cli/cfiwv.ts:cmdMap
+      - function:cli/cfiwv.ts:cmdMapCheck
+      - $cmdExplain
+    description: "CLI 入口与 map 子命令分派（含查询/校验/编写/投影）；同一套 core 的无头出口，按退出码返回结果"
+  - id: g-cli-authoring
+    title: "节点起草、目录骨架与文档命令"
+    level: 1
+    members:
+      - $cmdMapScaffold
+      - function:cli/cfiwv.ts:cmdCodeMap
+      - function:cli/cfiwv.ts:cmdArch
+    description: "CLI 的设计与编写命令：从 IR 起草节点、生成目录骨架与架构文档；默认 dry-run"
+  - id: g-agent
+    title: "Agent 上下文与技能分发"
+    level: 1
+    members:
+      - function:cli/cfiwv.ts:cmdSkill
+      - function:cli/cfiwv.ts:cmdContext
+      - function:src/core/skills.ts:installSkills
+      - function:src/mcp/nodeContext.ts:buildNodeContext
+      - function:src/mcp/selection.ts:writeSelection
+    description: "向 agent 只读提供选区/节点上下文，并安装校验随插件发布的 skills；选区文件是信任边界"
+  - id: mod-host
+    title: "VS Code 扩展宿主"
+    level: 2
+    band: entry
+    members:
+      - group:g-host-entry
+      - group:g-host-panel
+    description: "扩展激活、CodeLens/诊断/命令入口与画布面板；接入和画布读写都经它分派，失败只提示不越界落盘"
+  - id: mod-lang
+    title: "语言适配"
+    level: 2
+    band: analysis
+    members:
+      - group:g-lang-registry
+      - group:g-lang-resolve
+    description: "把光标处的函数转换为规范符号，支持 C/C++、TS/JS、Python 和扩展适配器。文档适配器提供知识卡范围"
+  - id: mod-facts
+    title: "静态事实与投影"
+    level: 2
+    band: analysis
+    members:
+      - group:g-facts-source
+      - group:g-facts-graph
+    description: "扫描 C/C++ 源文件、tree-sitter 解析建图、生成 IR 与静态投影/证据；只产事实，不写画布真源"
+  - id: mod-canvas
+    title: "画布真源与模型"
+    level: 2
+    band: core
+    members:
+      - group:g-map-core
+      - group:g-scene-views
+    description: "管 groups.yaml 合并读写，构建分层模型/跨层索引/场景视图投影并解释现象；是图的数据唯一真源"
+  - id: mod-design
+    title: "架构设计与校验"
+    level: 2
+    band: core
+    members:
+      - group:g-design-build
+      - group:g-design-verify
+      - group:g-design-evolve
+    description: "让架构先于或伴随代码：设计态与目录分配、骨架/文档生成、结构门禁、跨文件一致性与重命名/别名演进"
+  - id: mod-render
+    title: "画布前端（webview）"
+    level: 2
+    band: entry
+    members:
+      - group:g-render-flow
+      - group:g-render-panels
+    description: "接收宿主模型并渲染 React Flow 画布与底部图栏；数据只来自消息模型（复用纯投影 helper），不读磁盘、不解析源码"
+  - id: mod-cli
+    title: "无头 CLI 与 Agent 协作"
+    level: 2
+    band: entry
+    members:
+      - group:g-cli-query
+      - group:g-cli-authoring
+      - group:g-agent
+    description: "同一套 core 的无头命令入口，并在 CLI 上提供 skill 安装与选区/节点上下文给 agent（只读 JSON）"
+edges:
+  - { from: "$activate", to: "method:src/canvasPanel.ts:CanvasPanel::show", label: "命令 canvasOpen", kind: manual }
+  - { from: "$activate", to: "$attachFromEditor", label: "命令 attach", kind: manual }
+  - { from: "$activate", to: "method:src/codeLens.ts:AttachCodeLensProvider::provideCodeLenses", label: "注册 CodeLens", kind: manual }
+  - { from: "$activate", to: "function:src/mapDiagnostics.ts:registerMapDiagnostics", label: "注册诊断", kind: manual }
+  - { from: "method:src/codeLens.ts:AttachCodeLensProvider::provideCodeLenses", to: "function:src/lang/registry.ts:forDocument", label: "选适配器", kind: manual }
+  - { from: "method:src/canvasPanel.ts:CanvasPanel::show", to: "$reload", label: "打开即重读", kind: manual }
+  - { from: "$reload", to: "$post", label: "重读后重绘", kind: manual }
+  - { from: "$reload", to: "function:src/core/groups.ts:loadMapDoc", label: "读合并图", kind: manual }
+  - { from: "$post", to: "$buildCanvasModel", label: "经 model 取当前层模型", kind: manual }
+  - { from: "$post", to: "function:media/canvas/bridge.js:onMessage", label: "投递模型", rationale: "postMessage 模型", kind: manual }
+  - { from: "$onMessage", to: "function:src/core/groups.ts:saveGroups", label: "建组/改属性写盘", kind: manual }
+  - { from: "$onMessage", to: "function:src/core/explain.ts:explain", label: "解释请求", kind: manual }
+  - { from: "$onMessage", to: "function:src/mcp/selection.ts:writeSelection", label: "写入选区", rationale: "选区落盘 ai-selection", kind: manual }
+  - { from: "$attachFromEditor", to: "function:src/cppTarget.ts:resolveFunctionAt", label: "经 resolveAt 调 C++ 适配器", kind: manual }
+  - { from: "$attachFromEditor", to: "function:src/lang/typescript.ts:resolveAt", label: "经 resolveAt 调 TS 适配器", kind: manual }
+  - { from: "function:src/mapDiagnostics.ts:registerMapDiagnostics", to: "function:src/core/schemaCheck.ts:validateMapFiles", label: "校验格式", rationale: "同源 schema", kind: manual }
+  - { from: "function:src/lang/registry.ts:forDocument", to: "function:src/lang/registry.ts:detectByFile", label: "扩展名兜底", kind: manual }
+  - { from: "function:src/lang/typescript.ts:resolveAt", to: "function:src/lang/symbols.ts:symbolId", label: "生成规范 id", kind: manual }
+  - { from: "$buildFacts", to: "function:src/core/scan.ts:scanFiles", label: "扫描源文件", kind: manual }
+  - { from: "$buildFacts", to: "function:src/parser/index.ts:parseSource", label: "经 support.parse", kind: manual }
+  - { from: "function:src/parser/index.ts:parseSource", to: "function:src/graph/builder.ts:buildGraph", label: "ParsedFile 建图", kind: manual }
+  - { from: "function:src/graph/builder.ts:buildGraph", to: "function:src/core/ir.ts:buildIR", label: "GraphData 转 IR", kind: manual }
+  - { from: "function:src/core/ir.ts:buildIR", to: "function:src/core/project.ts:projectIR", label: "IR 供 F/C 投影", kind: manual }
+  - { from: "$buildCanvasModel", to: "function:src/core/lift.ts:buildLiftIndex", label: "L0 建跨层索引", kind: manual }
+  - { from: "function:src/core/views.ts:validateViews", to: "function:src/core/viewProject.ts:projectView", label: "合法图定义", kind: manual }
+  - { from: "function:src/core/viewProject.ts:projectView", to: "function:media/canvas/viewRender.jsx:ViewSvg", label: "视图投影", rationale: "ViewSpec 投影", kind: manual }
+  - { from: "function:src/core/codeMap.ts:validateCodeMap", to: "function:src/core/codeMap.ts:planScaffold", label: "目录报告", kind: manual }
+  - { from: "function:src/core/codeMap.ts:planScaffold", to: "function:src/core/codeMap.ts:applyScaffold", label: "骨架计划", kind: manual }
+  - { from: "$runCanvasCheck", to: "function:src/core/designRules.ts:designIssues", label: "设计态规则", kind: manual }
+  - { from: "$runCanvasCheck", to: "$buildCanvasModel", label: "分层建模", rationale: "构建各层模型", kind: manual }
+  - { from: "$runCanvasCheck", to: "function:src/core/scenes2.ts:validateScenes2", label: "校验场景", kind: manual }
+  - { from: "function:src/core/mapDoctor.ts:doctorMap", to: "function:src/core/groups.ts:loadMapDoc", label: "读合并真源", kind: manual }
+  - { from: "$App", to: "function:media/canvas/model.js:buildFlowNodes", label: "节点/折叠", kind: manual }
+  - { from: "$App", to: "function:media/canvas/model.js:buildFlowEdges", label: "边/聚合", kind: manual }
+  - { from: "function:media/canvas/model.js:buildFlowEdges", to: "function:media/canvas/routing.js:routeCrossBand", label: "跨带正交布线", kind: manual }
+  - { from: "$App", to: "function:media/canvas/viewDock.jsx:ViewDock", label: "底部图栏", kind: manual }
+  - { from: "function:media/canvas/viewDock.jsx:ViewDock", to: "function:media/canvas/viewRender.jsx:ViewSvg", label: "绘制 ViewSpec", kind: manual }
+  - { from: "function:cli/cfiwv.ts:main", to: "function:cli/cfiwv.ts:cmdMap", label: "map 分派", kind: manual }
+  - { from: "function:cli/cfiwv.ts:main", to: "function:cli/cfiwv.ts:cmdArch", label: "arch 分派", kind: manual }
+  - { from: "function:cli/cfiwv.ts:main", to: "function:cli/cfiwv.ts:cmdCodeMap", label: "codemap 分派", kind: manual }
+  - { from: "function:cli/cfiwv.ts:main", to: "$cmdExplain", label: "explain 分派", kind: manual }
+  - { from: "function:cli/cfiwv.ts:main", to: "function:cli/cfiwv.ts:cmdSkill", label: "skill 分派", kind: manual }
+  - { from: "function:cli/cfiwv.ts:main", to: "function:cli/cfiwv.ts:cmdContext", label: "context 分派", kind: manual }
+  - { from: "function:cli/cfiwv.ts:cmdMap", to: "function:cli/cfiwv.ts:cmdMapCheck", label: "check 分派", kind: manual }
+  - { from: "function:cli/cfiwv.ts:cmdMap", to: "$cmdMapScaffold", label: "scaffold 分派", kind: manual }
+  - { from: "function:cli/cfiwv.ts:cmdMap", to: "function:src/core/mapDoctor.ts:doctorMap", label: "检查引用", rationale: "doctor 经 cmdMapDoctor", kind: manual }
+  - { from: "function:cli/cfiwv.ts:cmdMap", to: "function:src/core/relocate.ts:relocateSymbol", label: "relocate 经 cmdMapRelocate", kind: manual }
+  - { from: "function:cli/cfiwv.ts:cmdMap", to: "function:src/core/alias.ts:applyAliasesToMap", label: "alias apply 经 cmdMapAlias", kind: manual }
+  - { from: "function:cli/cfiwv.ts:cmdMap", to: "function:src/core/groupProjection.ts:projectGroupsForRoot", label: "分组投影", rationale: "W/I 投影", kind: manual }
+  - { from: "function:cli/cfiwv.ts:cmdMap", to: "$buildFacts", label: "取静态事实", rationale: "loadFacts 取 IR", kind: manual }
+  - { from: "function:cli/cfiwv.ts:cmdMapCheck", to: "$runCanvasCheck", label: "结构门禁", kind: manual }
+  - { from: "$cmdMapScaffold", to: "$buildFacts", label: "取静态事实", rationale: "loadFacts 取 IR", kind: manual }
+  - { from: "$cmdMapScaffold", to: "function:src/core/scaffold.ts:planMapScaffold", label: "IR 起草节点", kind: manual }
+  - { from: "function:cli/cfiwv.ts:cmdCodeMap", to: "function:src/core/codeMap.ts:validateCodeMap", label: "经 codeMapContext 校验", kind: manual }
+  - { from: "function:cli/cfiwv.ts:cmdArch", to: "function:src/core/archDoc.ts:buildArchDoc", label: "生成架构文档", kind: manual }
+  - { from: "$cmdExplain", to: "function:src/core/explain.ts:explain", label: "有序步骤", kind: manual }
+  - { from: "$cmdExplain", to: "function:src/core/staticGraph.ts:loadStaticGraph", label: "静态证据", kind: manual }
+  - { from: "function:cli/cfiwv.ts:cmdSkill", to: "function:src/core/skills.ts:installSkills", label: "安装技能", kind: manual }
+  - { from: "function:cli/cfiwv.ts:cmdContext", to: "function:src/mcp/nodeContext.ts:buildNodeContext", label: "上下文 JSON", kind: manual }
+knowledge:
+  concepts:
+    - id: reload
+      title: 编辑器刷新
+      description: 画布重读主文件及分片，用合并结果更新显示。
+      source: src/canvasPanel.ts:385-404
+      refs: ['method:src/canvasPanel.ts:CanvasPanel::reload', 'function:src/core/groups.ts:loadMapDoc']
+      x: 24
+      y: 20
+    - id: verify
+      title: 检查跨文件引用
+      description: 检查器读取同一份合并结果，报告失效引用和组合错误。
+      source: src/core/mapDoctor.ts:157-181
+      refs: ['function:src/core/mapDoctor.ts:doctorMap', 'function:src/core/groups.ts:loadMapDoc']
+      x: 320
+      y: 20
+    - id: consistency
+      title: 地图一致性
+      description: 刷新和检查共享一份读取逻辑，避免遗漏分片。
+      refs: ['concept:reload', 'concept:verify']
+      x: 170
+      y: 200

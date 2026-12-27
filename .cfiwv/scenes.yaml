@@ -1,0 +1,777 @@
+schema: cfiwv-scenes/2
+scenes:
+  - id: open-canvas
+    title: 打开画布
+    subtitle: 命令注册 → 面板重读 → 建模 → 投递 webview；宿主只递模型
+    interval: 4
+    frames:
+      - id: l0-chain
+        title: L0：一次打开画布命令
+        level: 0
+        steps:
+          - kind: internal
+            title: 激活时挂命令
+            note: activate 只注册命令、CodeLens 与地图诊断；不解析、不落盘
+            syms:
+              - function:src/extension.ts:activate
+            internal:
+              label: 注册命令、CodeLens、诊断
+          - kind: flow
+            title: 点开画布命令
+            note: 命令 canvasOpen 进入面板 show；没有工作区根目录会提示并退出
+            syms:
+              - function:src/extension.ts:activate
+              - method:src/canvasPanel.ts:CanvasPanel::show
+            flow:
+              - [function:src/extension.ts:activate, method:src/canvasPanel.ts:CanvasPanel::show]
+          - kind: flow
+            title: 面板打开即重读
+            note: show 创建或 reveal 面板后触发 reload，随后按当前层重绘
+            syms:
+              - method:src/canvasPanel.ts:CanvasPanel::show
+              - method:src/canvasPanel.ts:CanvasPanel::reload
+            flow:
+              - [method:src/canvasPanel.ts:CanvasPanel::show, method:src/canvasPanel.ts:CanvasPanel::reload]
+          - kind: flow
+            title: 读合并真源
+            note: reload 通过 loadMapDoc 读主文件与 maps/*.yaml 分片，别名同时展开
+            syms:
+              - method:src/canvasPanel.ts:CanvasPanel::reload
+              - function:src/core/groups.ts:loadMapDoc
+            flow:
+              - [method:src/canvasPanel.ts:CanvasPanel::reload, function:src/core/groups.ts:loadMapDoc]
+          - kind: flow
+            title: 重读后投递模型
+            note: reload 把当前层模型交给 post；面板自己不渲染节点
+            syms:
+              - method:src/canvasPanel.ts:CanvasPanel::reload
+              - method:src/canvasPanel.ts:CanvasPanel::post
+            flow:
+              - [method:src/canvasPanel.ts:CanvasPanel::reload, method:src/canvasPanel.ts:CanvasPanel::post]
+          - kind: flow
+            title: 构建分层模型
+            note: post 经 buildCanvasModel 取当前层节点与聚合边（纯函数，不读写盘）
+            syms:
+              - method:src/canvasPanel.ts:CanvasPanel::post
+              - function:src/core/canvasModel.ts:buildCanvasModel
+            flow:
+              - [method:src/canvasPanel.ts:CanvasPanel::post, function:src/core/canvasModel.ts:buildCanvasModel]
+          - kind: flow
+            title: 发给 webview
+            note: post 用 postMessage 投递模型；webview 订阅消息，不读磁盘
+            syms:
+              - method:src/canvasPanel.ts:CanvasPanel::post
+              - function:media/canvas/bridge.js:onMessage
+            flow:
+              - [method:src/canvasPanel.ts:CanvasPanel::post, function:media/canvas/bridge.js:onMessage]
+      - id: l1-view
+        title: L1：宿主与画布核心
+        level: 1
+        steps:
+          - kind: flow
+            title: 入口把活交给面板
+            note: 入口构件只挂命令/CodeLens，重读、报文与接入都在面板构件
+            syms:
+              - group:g-host-entry
+              - group:g-host-panel
+            flow:
+              - [group:g-host-entry, group:g-host-panel]
+          - kind: flow
+            title: 面板经核心读真源
+            note: 面板不自己解析 YAML；读合并真源和建模型都走画布核心构件
+            syms:
+              - group:g-host-panel
+              - group:g-map-core
+            flow:
+              - [group:g-host-panel, group:g-map-core]
+          - kind: flow
+            title: 模型投给画布前端
+            note: 宿主只发模型消息；渲染构件没有磁盘入口
+            syms:
+              - group:g-host-panel
+              - group:g-render-panels
+            flow:
+              - [group:g-host-panel, group:g-render-panels]
+          - kind: flow
+            title: 前端装配流程元素
+            note: App 用纯投影 helper 构建节点与边，跨带布线单独处理
+            syms:
+              - group:g-render-panels
+              - group:g-render-flow
+            flow:
+              - [group:g-render-panels, group:g-render-flow]
+      - id: l2-modules
+        title: L2：系统由哪七块组成
+        level: 2
+        steps:
+          - kind: flow
+            title: 宿主依赖核心
+            note: mod-host 读画布真源与模型；mod-canvas 是图的数据真源
+            syms:
+              - group:mod-host
+              - group:mod-canvas
+            flow:
+              - [group:mod-host, group:mod-canvas]
+          - kind: flow
+            title: 核心交给渲染
+            note: mod-canvas 产出视图规格，mod-render 只负责画，不碰数据
+            syms:
+              - group:mod-canvas
+              - group:mod-render
+            flow:
+              - [group:mod-canvas, group:mod-render]
+          - kind: flow
+            title: 七个模块全景
+            note: "host/lang 接入，facts 取证，canvas 建模，design 门禁与产物，render 绘制，cli/agent 无头协作"
+            syms:
+              - group:mod-host
+              - group:mod-lang
+              - group:mod-facts
+              - group:mod-canvas
+              - group:mod-design
+              - group:mod-render
+              - group:mod-cli
+  - id: attach-function
+    title: 接入一个函数
+    subtitle: 光标进语言适配器，生成规范符号后写回真源，再刷新画布
+    interval: 4
+    frames:
+      - id: l0-attach
+        title: L0：光标到符号 id
+        level: 0
+        steps:
+          - kind: flow
+            title: 接入命令入口
+            note: activate 把接入命令接到面板；光标在函数里才会继续
+            syms:
+              - function:src/extension.ts:activate
+              - method:src/canvasPanel.ts:CanvasPanel::attachFromEditor
+            flow:
+              - [function:src/extension.ts:activate, method:src/canvasPanel.ts:CanvasPanel::attachFromEditor]
+          - kind: flow
+            title: 光标解析 C++ 函数
+            note: 光标在调用上先尝试定义；C++ 适配器在 provider 未就绪时用文本兜底
+            syms:
+              - method:src/canvasPanel.ts:CanvasPanel::attachFromEditor
+              - function:src/cppTarget.ts:resolveFunctionAt
+            flow:
+              - [method:src/canvasPanel.ts:CanvasPanel::attachFromEditor, function:src/cppTarget.ts:resolveFunctionAt]
+          - kind: flow
+            title: TS 走符号 provider
+            note: TS/JS 适配器只信文档符号（含箭头函数绑定），失败返回原因不猜
+            syms:
+              - method:src/canvasPanel.ts:CanvasPanel::attachFromEditor
+              - function:src/lang/typescript.ts:resolveAt
+            flow:
+              - [method:src/canvasPanel.ts:CanvasPanel::attachFromEditor, function:src/lang/typescript.ts:resolveAt]
+          - kind: flow
+            title: 生成规范符号 id
+            note: 解析结果按 kind:路径:限定名生成 id；随后写入 nodes/symbols 并刷新
+            syms:
+              - function:src/lang/typescript.ts:resolveAt
+              - function:src/lang/symbols.ts:symbolId
+            flow:
+              - [function:src/lang/typescript.ts:resolveAt, function:src/lang/symbols.ts:symbolId]
+      - id: l1-attach
+        title: L1：面板调用语言适配
+        level: 1
+        steps:
+          - kind: flow
+            title: 入口交给面板
+            note: 接入入口由面板构件转发到语言解析
+            syms:
+              - group:g-host-entry
+              - group:g-host-panel
+            flow:
+              - [group:g-host-entry, group:g-host-panel]
+          - kind: flow
+            title: 面板调语言解析
+            note: 面板只拿 FocusInfo；具体解析交给语言适配器
+            syms:
+              - group:g-host-panel
+              - group:g-lang-resolve
+            flow:
+              - [group:g-host-panel, group:g-lang-resolve]
+          - kind: flow
+            title: 解析器生成 id
+            note: 注册表负责选适配器，symbols 负责唯一规范 id
+            syms:
+              - group:g-lang-resolve
+              - group:g-lang-registry
+            flow:
+              - [group:g-lang-resolve, group:g-lang-registry]
+          - kind: flow
+            title: 写回后重读真源
+            note: 接入写完会 reload，读回合并图后只显示已接入的函数
+            syms:
+              - group:g-host-panel
+              - group:g-map-core
+            flow:
+              - [group:g-host-panel, group:g-map-core]
+      - id: l2-attach
+        title: L2：宿主与语言层
+        level: 2
+        steps:
+          - kind: flow
+            title: 宿主向语言层取符号
+            note: 扩展宿主依赖语言适配层，把编辑器 provider 结果变成规范符号
+            syms:
+              - group:mod-host
+              - group:mod-lang
+            flow:
+              - [group:mod-host, group:mod-lang]
+          - kind: flow
+            title: 接入后读画布真源
+            note: 接入结果写入真源，面板重读 mod-canvas 的模型并重绘
+            syms:
+              - group:mod-host
+              - group:mod-canvas
+            flow:
+              - [group:mod-host, group:mod-canvas]
+  - id: design-artifacts
+    title: 设计到骨架与文档
+    subtitle: code-map 决定目录；骨架携带职责与契约；arch doc 生成可评审文档
+    interval: 4
+    frames:
+      - id: l0-design-cli
+        title: L0：设计产物的生成命令
+        level: 0
+        steps:
+          - kind: flow
+            title: CLI 进入 codemap
+            note: main 分派 codemap；没有 --write 时默认只预览
+            syms:
+              - function:cli/cfiwv.ts:main
+              - function:cli/cfiwv.ts:cmdCodeMap
+            flow:
+              - [function:cli/cfiwv.ts:main, function:cli/cfiwv.ts:cmdCodeMap]
+          - kind: flow
+            title: 校验目录分配
+            note: validateCodeMap 先查路径安全/冲突/重名，失败不进入写入
+            syms:
+              - function:cli/cfiwv.ts:cmdCodeMap
+              - function:src/core/codeMap.ts:validateCodeMap
+            flow:
+              - [function:cli/cfiwv.ts:cmdCodeMap, function:src/core/codeMap.ts:validateCodeMap]
+          - kind: flow
+            title: 生成骨架计划
+            note: planScaffold 只规划缺失文件；已有文件永不覆盖
+            syms:
+              - function:src/core/codeMap.ts:validateCodeMap
+              - function:src/core/codeMap.ts:planScaffold
+            flow:
+              - [function:src/core/codeMap.ts:validateCodeMap, function:src/core/codeMap.ts:planScaffold]
+          - kind: flow
+            title: 加 --write 落盘
+            note: applyScaffold 用 wx 创建文件，并把新建条目记进 scaffold.json
+            syms:
+              - function:src/core/codeMap.ts:planScaffold
+              - function:src/core/codeMap.ts:applyScaffold
+            flow:
+              - [function:src/core/codeMap.ts:planScaffold, function:src/core/codeMap.ts:applyScaffold]
+          - kind: flow
+            title: arch 分派生成文档
+            note: main 分派 arch 子命令；文档生成与 code-map 校验共用真源
+            syms:
+              - function:cli/cfiwv.ts:main
+              - function:cli/cfiwv.ts:cmdArch
+            flow:
+              - [function:cli/cfiwv.ts:main, function:cli/cfiwv.ts:cmdArch]
+          - kind: flow
+            title: 生成架构文档
+            note: buildArchDoc 把 groups.yaml + code-map.yaml 转成 docs/arch 生成物
+            syms:
+              - function:cli/cfiwv.ts:cmdArch
+              - function:src/core/archDoc.ts:buildArchDoc
+            flow:
+              - [function:cli/cfiwv.ts:cmdArch, function:src/core/archDoc.ts:buildArchDoc]
+      - id: l1-design
+        title: L1：设计命令落 core
+        level: 1
+        steps:
+          - kind: flow
+            title: CLI 设计命令落 core
+            note: 无头命令只做分派，校验/骨架/文档都在设计构件
+            syms:
+              - group:g-cli-authoring
+              - group:g-design-build
+            flow:
+              - [group:g-cli-authoring, group:g-design-build]
+          - kind: flow
+            title: 起草前先取事实
+            note: map scaffold 起草 nodes/symbols 前要经事实源构件读 IR
+            syms:
+              - group:g-cli-authoring
+              - group:g-facts-source
+            flow:
+              - [group:g-cli-authoring, group:g-facts-source]
+          - kind: flow
+            title: 设计门禁读模型
+            note: 设计规则与结构门禁读同一份画布模型，不另建第二份图
+            syms:
+              - group:g-design-verify
+              - group:g-map-core
+            flow:
+              - [group:g-design-verify, group:g-map-core]
+      - id: l2-design
+        title: L2：设计模块与调用方
+        level: 2
+        steps:
+          - kind: flow
+            title: 设计独立于画布
+            note: mod-design 生成骨架/文档并做门禁，不直接改画布真源
+            syms:
+              - group:mod-design
+              - group:mod-canvas
+            flow:
+              - [group:mod-design, group:mod-canvas]
+          - kind: flow
+            title: CLI 调用设计能力
+            note: mod-cli 是组合根，向 mod-design 转交设计/校验命令
+            syms:
+              - group:mod-cli
+              - group:mod-design
+            flow:
+              - [group:mod-cli, group:mod-design]
+          - kind: flow
+            title: CLI 取静态事实
+            note: mod-cli 依赖 mod-facts 取 IR 用于起草与投影
+            syms:
+              - group:mod-cli
+              - group:mod-facts
+            flow:
+              - [group:mod-cli, group:mod-facts]
+  - id: facts-pipeline
+    title: 静态事实流水线
+    subtitle: 扫描 → 解析 → 建图 → IR → 静态投影；只产事实，不写画布真源
+    interval: 4
+    frames:
+      - id: l0-facts
+        title: L0：从源文件到 IR
+        level: 0
+        steps:
+          - kind: flow
+            title: 起草命令取 IR
+            note: cmdMapScaffold 通过 buildFacts 取得静态事实，再规划 nodes/symbols
+            syms:
+              - function:cli/cfiwv.ts:cmdMapScaffold
+              - function:src/core/facts.ts:buildFacts
+            flow:
+              - [function:cli/cfiwv.ts:cmdMapScaffold, function:src/core/facts.ts:buildFacts]
+          - kind: flow
+            title: 扫描源文件
+            note: scanFiles 按 include/exclude/.gitignore 扫描并截断，空扫描由上层告警
+            syms:
+              - function:src/core/facts.ts:buildFacts
+              - function:src/core/scan.ts:scanFiles
+            flow:
+              - [function:src/core/facts.ts:buildFacts, function:src/core/scan.ts:scanFiles]
+          - kind: flow
+            title: 解析单文件
+            note: tree-sitter 解析 C/C++；解析失败记错跳过，不假装全覆盖
+            syms:
+              - function:src/core/facts.ts:buildFacts
+              - function:src/parser/index.ts:parseSource
+            flow:
+              - [function:src/core/facts.ts:buildFacts, function:src/parser/index.ts:parseSource]
+          - kind: flow
+            title: 建符号调用图
+            note: buildGraph 按名字解析调用；不确定的调用先标 uncertain
+            syms:
+              - function:src/parser/index.ts:parseSource
+              - function:src/graph/builder.ts:buildGraph
+            flow:
+              - [function:src/parser/index.ts:parseSource, function:src/graph/builder.ts:buildGraph]
+          - kind: flow
+            title: 转符号级 IR
+            note: buildIR 保留层/模块归属/置信度/unknowns；缺 modules 不发明模块
+            syms:
+              - function:src/graph/builder.ts:buildGraph
+              - function:src/core/ir.ts:buildIR
+            flow:
+              - [function:src/graph/builder.ts:buildGraph, function:src/core/ir.ts:buildIR]
+          - kind: flow
+            title: 静态分层投影
+            note: projectIR 产出 F/C 等静态投影，供查看与只读证据使用
+            syms:
+              - function:src/core/ir.ts:buildIR
+              - function:src/core/project.ts:projectIR
+            flow:
+              - [function:src/core/ir.ts:buildIR, function:src/core/project.ts:projectIR]
+          - kind: flow
+            title: 起草节点进真源
+            note: planMapScaffold 把 IR 候选机械字段写进 groups.yaml；只增不删、不覆盖已有值
+            syms:
+              - function:cli/cfiwv.ts:cmdMapScaffold
+              - function:src/core/scaffold.ts:planMapScaffold
+            flow:
+              - [function:cli/cfiwv.ts:cmdMapScaffold, function:src/core/scaffold.ts:planMapScaffold]
+      - id: l1-facts
+        title: L1：事实层内部流水线
+        level: 1
+        steps:
+          - kind: flow
+            title: 源文件变成符号图
+            note: 事实源构件把扫描结果交给解析/建图/IR 构件
+            syms:
+              - group:g-facts-source
+              - group:g-facts-graph
+            flow:
+              - [group:g-facts-source, group:g-facts-graph]
+          - kind: flow
+            title: CLI 取静态证据
+            note: 查询命令可读 IR 与静态证据，但不回写画布
+            syms:
+              - group:g-cli-query
+              - group:g-facts-graph
+            flow:
+              - [group:g-cli-query, group:g-facts-graph]
+          - kind: flow
+            title: 编写命令取事实
+            note: 起草/投影命令先经 g-facts-source 取 IR
+            syms:
+              - group:g-cli-query
+              - group:g-facts-source
+            flow:
+              - [group:g-cli-query, group:g-facts-source]
+      - id: l2-facts
+        title: L2：事实与调用方
+        level: 2
+        steps:
+          - kind: flow
+            title: CLI 依赖事实模块
+            note: mod-cli 通过 mod-facts 取静态事实，用于起草/投影/证据
+            syms:
+              - group:mod-cli
+              - group:mod-facts
+            flow:
+              - [group:mod-cli, group:mod-facts]
+          - kind: flow
+            title: 事实独立于画布
+            note: mod-facts 不写 groups.yaml；事实与真源在组合层汇合
+            syms:
+              - group:mod-host
+              - group:mod-lang
+            flow:
+              - [group:mod-host, group:mod-lang]
+  - id: map-gate
+    title: map check 门禁链
+    subtitle: 结构/设计规则/场景/模型在同一份合并真源上校验；发现断链必须报 error
+    interval: 4
+    frames:
+      - id: l0-gate
+        title: L0：map check 与门禁
+        level: 0
+        steps:
+          - kind: flow
+            title: main 分派 map
+            note: main → cmdMap 是 CLI 子命令总入口
+            syms:
+              - function:cli/cfiwv.ts:main
+              - function:cli/cfiwv.ts:cmdMap
+            flow:
+              - [function:cli/cfiwv.ts:main, function:cli/cfiwv.ts:cmdMap]
+          - kind: flow
+            title: check 子命令分派
+            note: cmdMap 把 check 分派给 cmdMapCheck
+            syms:
+              - function:cli/cfiwv.ts:cmdMap
+              - function:cli/cfiwv.ts:cmdMapCheck
+            flow:
+              - [function:cli/cfiwv.ts:cmdMap, function:cli/cfiwv.ts:cmdMapCheck]
+          - kind: flow
+            title: 运行结构门禁
+            note: runCanvasCheck 读取合并真源与代码，产出回执/退出码
+            syms:
+              - function:cli/cfiwv.ts:cmdMapCheck
+              - function:src/core/canvasCheck.ts:runCanvasCheck
+            flow:
+              - [function:cli/cfiwv.ts:cmdMapCheck, function:src/core/canvasCheck.ts:runCanvasCheck]
+          - kind: flow
+            title: 检查设计规则
+            note: 设计态才跑 designIssues：缺职责/接口/契约/理由、环与孤岛告警
+            syms:
+              - function:src/core/canvasCheck.ts:runCanvasCheck
+              - function:src/core/designRules.ts:designIssues
+            flow:
+              - [function:src/core/canvasCheck.ts:runCanvasCheck, function:src/core/designRules.ts:designIssues]
+          - kind: flow
+            title: 基于模型校验
+            note: 门禁基于 buildCanvasModel 的层模型，不另建第二份图
+            syms:
+              - function:src/core/canvasCheck.ts:runCanvasCheck
+              - function:src/core/canvasModel.ts:buildCanvasModel
+            flow:
+              - [function:src/core/canvasCheck.ts:runCanvasCheck, function:src/core/canvasModel.ts:buildCanvasModel]
+          - kind: flow
+            title: 校验场景
+            note: validateScenes2 校验方案符号与结构；坏引用直接 error
+            syms:
+              - function:src/core/canvasCheck.ts:runCanvasCheck
+              - function:src/core/scenes2.ts:validateScenes2
+            flow:
+              - [function:src/core/canvasCheck.ts:runCanvasCheck, function:src/core/scenes2.ts:validateScenes2]
+          - kind: flow
+            title: 跨文件一致性
+            note: cmdMap 也可分派 doctorMap 查 include/本机状态/旧引用；与门禁同源
+            syms:
+              - function:cli/cfiwv.ts:cmdMap
+              - function:src/core/mapDoctor.ts:doctorMap
+            flow:
+              - [function:cli/cfiwv.ts:cmdMap, function:src/core/mapDoctor.ts:doctorMap]
+      - id: l1-gate
+        title: L1：门禁依赖的构件
+        level: 1
+        steps:
+          - kind: flow
+            title: CLI 调门禁构件
+            note: 查询/分派构件把校验请求交给设计校验构件
+            syms:
+              - group:g-cli-query
+              - group:g-design-verify
+            flow:
+              - [group:g-cli-query, group:g-design-verify]
+          - kind: flow
+            title: 门禁读模型
+            note: 设计校验构件读画布核心同一份模型
+            syms:
+              - group:g-design-verify
+              - group:g-map-core
+            flow:
+              - [group:g-design-verify, group:g-map-core]
+          - kind: flow
+            title: 门禁校验场景
+            note: 场景/视图构件提供场景校验，供门禁调用
+            syms:
+              - group:g-design-verify
+              - group:g-scene-views
+            flow:
+              - [group:g-design-verify, group:g-scene-views]
+      - id: l2-gate
+        title: L2：门禁在模块间的位置
+        level: 2
+        steps:
+          - kind: flow
+            title: CLI 调设计门禁
+            note: mod-cli 通过 mod-design 执行结构/设计/跨文件校验
+            syms:
+              - group:mod-cli
+              - group:mod-design
+            flow:
+              - [group:mod-cli, group:mod-design]
+          - kind: flow
+            title: 门禁依赖画布真源
+            note: mod-design 校验的是 mod-canvas 的同一份真源与模型
+            syms:
+              - group:mod-design
+              - group:mod-canvas
+            flow:
+              - [group:mod-design, group:mod-canvas]
+  - id: explain-render
+    title: 关系导读与图栏
+    subtitle: explain 从锚点按真实边生成有序步骤；视图投影到图栏，不另存节点
+    interval: 4
+    frames:
+      - id: l0-explain
+        title: L0：导读、视图与图栏
+        level: 0
+        steps:
+          - kind: flow
+            title: 命令行解释一条链路
+            note: main 分派 cmdExplain，调用 explain 生成有序步骤
+            syms:
+              - function:cli/cfiwv.ts:main
+              - function:cli/cfiwv.ts:cmdExplain
+              - function:src/core/explain.ts:explain
+            flow:
+              - [function:cli/cfiwv.ts:main, function:cli/cfiwv.ts:cmdExplain]
+              - [function:cli/cfiwv.ts:cmdExplain, function:src/core/explain.ts:explain]
+          - kind: flow
+            title: 接入静态证据
+            note: cmdExplain 读取 loadStaticGraph 的离线调用证据；只接受两端在画布上的边
+            syms:
+              - function:cli/cfiwv.ts:cmdExplain
+              - function:src/core/staticGraph.ts:loadStaticGraph
+            flow:
+              - [function:cli/cfiwv.ts:cmdExplain, function:src/core/staticGraph.ts:loadStaticGraph]
+          - kind: flow
+            title: 面板请求解释
+            note: webview 的 explain 报文经 onMessage 分发到 explain
+            syms:
+              - method:src/canvasPanel.ts:CanvasPanel::onMessage
+              - function:src/core/explain.ts:explain
+            flow:
+              - [method:src/canvasPanel.ts:CanvasPanel::onMessage, function:src/core/explain.ts:explain]
+          - kind: flow
+            title: 合法视图交给投影
+            note: validateViews 校验图定义，再交给 projectView 生成 ViewSpec
+            syms:
+              - function:src/core/views.ts:validateViews
+              - function:src/core/viewProject.ts:projectView
+            flow:
+              - [function:src/core/views.ts:validateViews, function:src/core/viewProject.ts:projectView]
+          - kind: flow
+            title: 图规格绘制 SVG
+            note: projectView 的视图规格交给 ViewSvg 渲染
+            syms:
+              - function:src/core/viewProject.ts:projectView
+              - function:media/canvas/viewRender.jsx:ViewSvg
+            flow:
+              - [function:src/core/viewProject.ts:projectView, function:media/canvas/viewRender.jsx:ViewSvg]
+          - kind: flow
+            title: 底部图栏
+            note: App 挂图栏，图栏再调 SVG 渲染；点击节点可联动画布选中
+            syms:
+              - function:media/canvas/app.jsx:App
+              - function:media/canvas/viewDock.jsx:ViewDock
+              - function:media/canvas/viewRender.jsx:ViewSvg
+            flow:
+              - [function:media/canvas/app.jsx:App, function:media/canvas/viewDock.jsx:ViewDock]
+              - [function:media/canvas/viewDock.jsx:ViewDock, function:media/canvas/viewRender.jsx:ViewSvg]
+          - kind: flow
+            title: 前端装配图元素
+            note: App 用纯投影 helper 构建流程节点与边，不读磁盘
+            syms:
+              - function:media/canvas/app.jsx:App
+              - function:media/canvas/model.js:buildFlowNodes
+              - function:media/canvas/model.js:buildFlowEdges
+            flow:
+              - [function:media/canvas/app.jsx:App, function:media/canvas/model.js:buildFlowNodes]
+              - [function:media/canvas/app.jsx:App, function:media/canvas/model.js:buildFlowEdges]
+      - id: l1-explain
+        title: L1：视图构件与渲染构件
+        level: 1
+        steps:
+          - kind: flow
+            title: 面板请求场景/视图
+            note: 面板把解释/校验请求交给场景视图构件
+            syms:
+              - group:g-host-panel
+              - group:g-scene-views
+            flow:
+              - [group:g-host-panel, group:g-scene-views]
+          - kind: flow
+            title: 图规格交给图栏
+            note: 场景/视图构件的 ViewSpec 投影给渲染构件绘制
+            syms:
+              - group:g-scene-views
+              - group:g-render-panels
+            flow:
+              - [group:g-scene-views, group:g-render-panels]
+          - kind: flow
+            title: 前端装配与图栏
+            note: 渲染构件内部分工为装配/折叠/布线构件与图栏组件
+            syms:
+              - group:g-render-panels
+              - group:g-render-flow
+            flow:
+              - [group:g-render-panels, group:g-render-flow]
+      - id: l2-explain
+        title: L2：画布与渲染的边界
+        level: 2
+        steps:
+          - kind: flow
+            title: 核心产出视图规格
+            note: mod-canvas 提供模型与 ViewSpec，mod-render 只负责画
+            syms:
+              - group:mod-canvas
+              - group:mod-render
+            flow:
+              - [group:mod-canvas, group:mod-render]
+          - kind: flow
+            title: CLI 也能解释
+            note: mod-cli 依赖 mod-canvas 的 explain/模型做无头导读
+            syms:
+              - group:mod-cli
+              - group:mod-canvas
+            flow:
+              - [group:mod-cli, group:mod-canvas]
+  - id: agent-context
+    title: Agent 上下文与技能
+    subtitle: 只读上下文与技能分发走同一 core；选区文件是本机信任边界
+    interval: 4
+    frames:
+      - id: l0-agent
+        title: L0：技能与只读上下文
+        level: 0
+        steps:
+          - kind: flow
+            title: skill 子命令
+            note: main 分派 skill；安装/校验技能目录
+            syms:
+              - function:cli/cfiwv.ts:main
+              - function:cli/cfiwv.ts:cmdSkill
+            flow:
+              - [function:cli/cfiwv.ts:main, function:cli/cfiwv.ts:cmdSkill]
+          - kind: flow
+            title: 安装并校验技能
+            note: installSkills 把 canonical skills 写到 --dest，不猜目录
+            syms:
+              - function:cli/cfiwv.ts:cmdSkill
+              - function:src/core/skills.ts:installSkills
+            flow:
+              - [function:cli/cfiwv.ts:cmdSkill, function:src/core/skills.ts:installSkills]
+          - kind: flow
+            title: context 子命令
+            note: main 分派 context，给 agent 只读选区/节点上下文
+            syms:
+              - function:cli/cfiwv.ts:main
+              - function:cli/cfiwv.ts:cmdContext
+            flow:
+              - [function:cli/cfiwv.ts:main, function:cli/cfiwv.ts:cmdContext]
+          - kind: flow
+            title: 构造节点上下文
+            note: cmdContext 经 buildNodeContext 输出节点与关系 JSON，不写图
+            syms:
+              - function:cli/cfiwv.ts:cmdContext
+              - function:src/mcp/nodeContext.ts:buildNodeContext
+            flow:
+              - [function:cli/cfiwv.ts:cmdContext, function:src/mcp/nodeContext.ts:buildNodeContext]
+          - kind: flow
+            title: 选区落盘
+            note: 面板把当前选区写入本机 ai-selection.json，供 agent context 读取
+            syms:
+              - method:src/canvasPanel.ts:CanvasPanel::onMessage
+              - function:src/mcp/selection.ts:writeSelection
+            flow:
+              - [method:src/canvasPanel.ts:CanvasPanel::onMessage, function:src/mcp/selection.ts:writeSelection]
+      - id: l1-agent
+        title: L1：Agent 面的两个入口
+        level: 1
+        steps:
+          - kind: flow
+            title: CLI 提供 agent 面
+            note: 查询/分派构件向 agent 构件提供技能与上下文能力
+            syms:
+              - group:g-cli-query
+              - group:g-agent
+            flow:
+              - [group:g-cli-query, group:g-agent]
+          - kind: flow
+            title: 宿主写选区
+            note: 面板构件把选区写入本机信任边界文件
+            syms:
+              - group:g-host-panel
+              - group:g-agent
+            flow:
+              - [group:g-host-panel, group:g-agent]
+      - id: l2-agent
+        title: L2：无头协作面
+        level: 2
+        steps:
+          - kind: flow
+            title: CLI 读取图模型
+            note: mod-cli 读 mod-canvas 的模型与上下文数据，输出给 agent
+            syms:
+              - group:mod-cli
+              - group:mod-canvas
+            flow:
+              - [group:mod-cli, group:mod-canvas]
+          - kind: flow
+            title: 宿主把选区交给 CLI
+            note: mod-host 写选区文件，供 mod-cli 的 context 命令读取
+            syms:
+              - group:mod-host
+              - group:mod-cli
+            flow:
+              - [group:mod-host, group:mod-cli]

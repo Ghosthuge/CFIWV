@@ -1,0 +1,54 @@
+# 第二个 fragment：和 task.yaml 同一形状；两个 agent 各写各的文件，id 全局唯一。
+schema: cfiwv-fragment/1
+id: eval
+title: 结果评估
+layer: support
+owner: agent-eval
+
+nodes:
+  - function:src/eval/score.ts:score
+  - function:src/eval/report.ts:report
+
+symbols:
+  function:src/eval/score.ts:score:
+    label: 打分
+    note: 按规则给任务结果打分；规则缺失返回 0 分
+    file: src/eval/score.ts
+    line: 12
+    kind: function
+  function:src/eval/report.ts:report:
+    label: 汇报
+    note: 把分数写进报告；写盘失败返回错误码
+    file: src/eval/report.ts
+    line: 9
+    kind: function
+
+groups:
+  - id: g-eval
+    title: 结果评估
+    level: 1
+    description: 打分并汇报
+    members:
+      - function:src/eval/score.ts:score
+      - function:src/eval/report.ts:report
+  - id: mod-eval
+    title: 评估模块
+    level: 2
+    # 这里显式写 layer 覆盖 fragment 默认带（同一个 fragment 里混带时用）
+    layer: support
+    description: 结果评估子系统；只读取任务结果，不回写任务
+    members:
+      - group:g-eval
+
+edges:
+  - from: function:src/eval/score.ts:score
+    to: function:src/eval/report.ts:report
+    label: 汇报
+
+views:
+  - id: framework-eval
+    title: 评估模块框架图
+    level: 2
+    kind: framework
+    nodes:
+      - group:mod-eval

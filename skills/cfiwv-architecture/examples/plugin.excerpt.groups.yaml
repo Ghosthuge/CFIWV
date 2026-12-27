@@ -1,0 +1,76 @@
+# 示例教形态，不教事实：只摘 2 个 L2 模块 / 3 个 L1 构件，不是完整图，别拿它跑 checker。
+# 它摘录自插件仓早期那张完整图：5 个 L2（host 1 / feature 3 / support 1）、12 个 L1、38 个 L0、44 条边，
+# 当时容差是 构件 ±2 / 节点 32–40 / 边 38–48。那只是那次验收的记录，不是通用指标（见 references/02）。
+# 模块名 / label / file:line 是插件仓那张图的真实值，但只属于那个仓库；别处按 references/00 的 S0–S6 重新取证。
+# 更完整的形态参考见同目录 service.center_std.groups.yaml（同样只教形态，不教事实）。
+schema: cfiwv-groups/1
+summary: 把 C/C++ 工作区解析成符号图，让人把真实调用接成一张按三带分层、可下钻、可讲解的画布。
+
+symbols:
+  function:src/extension.ts:activate:
+    label: 激活入口
+    note: 注册命令、CodeLens 与状态栏按钮；只注册，不解析、不落盘
+    file: src/extension.ts
+    line: 49
+    kind: function
+  function:src/lang/registry.ts:detectByFile:
+    label: 按扩展名选语言
+    note: 只按扩展名，不做内容嗅探；未知类型返回 undefined
+    file: src/lang/registry.ts
+    line: 28
+    kind: function
+  function:src/lang/typescript.ts:resolveAt:
+    label: TS 光标解析
+    note: 只用 provider 不猜符号；Variable/Constant 需是可调用绑定
+    file: src/lang/typescript.ts
+    line: 96
+    kind: function
+
+nodes:
+  - function:src/extension.ts:activate
+  - function:src/lang/registry.ts:detectByFile
+  - function:src/lang/typescript.ts:resolveAt
+
+groups:
+  # L1 构件：名字是能力短语；一个函数只能属于一个构件（摘录里每个构件只放 1 个代表函数）
+  - id: g-entry
+    title: 命令注册与激活
+    level: 1
+    members:
+      - function:src/extension.ts:activate
+    description: 把命令、CodeLens、状态栏按钮挂到 VS Code；只注册，不解析、不落盘
+  - id: g-lang-registry
+    title: 适配器注册与符号 id
+    level: 1
+    members:
+      - function:src/lang/registry.ts:detectByFile
+    description: 唯一知道「有哪些语言」与「符号 id 长什么样」的地方
+  - id: g-lang-adapter
+    title: 适配器实现（C++ 兜底 / TS provider）
+    level: 1
+    members:
+      - function:src/lang/typescript.ts:resolveAt
+    description: 两家适配器：C++ 允许文本兜底，TS 只信 provider；失败原因写进返回值
+
+  # L2 模块：members 写 group:<L1 id>；layer 只能是 host/feature/support
+  - id: mod-host
+    title: 扩展宿主（VS Code 集成）
+    level: 2
+    layer: host
+    members:
+      - group:g-entry
+    description: 命令/CodeLens 入口、webview 面板托管、接入与重绘的一条链
+  - id: mod-lang
+    title: 语言适配
+    level: 2
+    layer: feature
+    members:
+      - group:g-lang-registry
+      - group:g-lang-adapter
+    description: 把光标或文件映射成规范符号 id；失败必须说原因，不能编符号
+
+edges:
+  - from: function:src/extension.ts:activate
+    to: function:src/lang/registry.ts:detectByFile
+    label: 状态栏可见性
+    kind: manual

@@ -1,0 +1,3 @@
+[submodule "third_party/vscode-dsh"]
+	path = third_party/vscode-dsh
+	url = https://github.com/Fengze233/dsh-vscode.git

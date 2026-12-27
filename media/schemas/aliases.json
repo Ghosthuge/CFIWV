@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "CFIWV 符号别名（.cfiwv/aliases.yaml）",
+  "type": "object",
+  "required": [
+    "schema"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cfiwv-aliases/1"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "aliases": {
+      "type": "object",
+      "description": "名字（不带 $）→ 符号 id；在 map/scenes/views 里写 $名字",
+      "propertyNames": {
+        "pattern": "^[A-Za-z_][A-Za-z0-9_.-]*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "additionalProperties": false
+}

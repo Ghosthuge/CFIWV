@@ -1,0 +1,29 @@
+# cfiwv-groups/1 — 画布里建出来的分组，W / I 层直接读它。
+#
+# symbols: 属性栏里改的显示名 / 备注 / 颜色（可只写其中几个键）
+# groups:  block(level 1) → module(level 2) → whole(level 3)
+#          members 里可以写符号 id，也可以写 group:<id>（上层组引用下层组）
+schema: cfiwv-groups/1
+symbols:
+  method:src/runtime/application_runtime.cpp:msd::Impl::run:
+    label: run
+    note: 一次推理的入口
+    color: '#f0b429'
+groups:
+  - id: block-1
+    title: 运行时入口
+    level: 1
+    members:
+      - method:src/runtime/application_runtime.cpp:msd::Impl::run
+      - method:src/runtime/application_runtime.cpp:msd::Impl::process_detected_frame
+  - id: block-2
+    title: 配置查询
+    level: 1
+    members:
+      - function:src/config/app_config.cpp:msd::detection_pipeline_instance_id
+  - id: module-1
+    title: 推理编排
+    level: 2
+    members:
+      - group:block-1
+      - group:block-2

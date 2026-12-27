@@ -1,0 +1,599 @@
+schema: cfiwv-groups/1
+summary: 把 C/C++ 工作区解析成符号图，让人把真实调用接成一张按宿主/功能/支撑三带分层、可下钻、可讲解的画布。
+symbols:
+  function:src/extension.ts:activate:
+    label: 激活入口
+    note: 注册命令、CodeLens 与状态栏按钮；只注册，不解析、不落盘
+    file: src/extension.ts
+    kind: function
+    line: 49
+  method:src/codeLens.ts:AttachCodeLensProvider::provideCodeLenses:
+    label: 接入镜头
+    note: 给每个函数一行「接入画布」；设置关闭或语言不支持时返回空列表
+    className: AttachCodeLensProvider
+    file: src/codeLens.ts
+    kind: method
+    line: 37
+  method:src/canvasPanel.ts:CanvasPanel::show:
+    label: 打开画布
+    note: 没有工作区根目录就提示并放弃；已开着则 reveal 后重读
+    className: CanvasPanel
+    file: src/canvasPanel.ts
+    kind: method
+    line: 136
+  method:src/canvasPanel.ts:CanvasPanel::reload:
+    label: 重读画布
+    note: 读 groups.yaml 与布局；读失败退成空画布，只写日志
+    className: CanvasPanel
+    file: src/canvasPanel.ts
+    kind: method
+    line: 284
+  method:src/canvasPanel.ts:CanvasPanel::post:
+    label: 投递模型
+    note: 一次 postMessage 发模型/状态/高亮；面板已关就什么都不发
+    className: CanvasPanel
+    file: src/canvasPanel.ts
+    kind: method
+    line: 493
+  method:src/canvasPanel.ts:CanvasPanel::model:
+    label: 取当前模型
+    note: 用当前层级与折叠开关走唯一建模路径；模型不缓存
+    className: CanvasPanel
+    file: src/canvasPanel.ts
+    kind: method
+    line: 397
+  method:src/canvasPanel.ts:CanvasPanel::buildModelAt:
+    label: 组装模型
+    note: 建层级模型 + liftIndex + 场景校验；场景文件坏也不拖垮画布
+    className: CanvasPanel
+    file: src/canvasPanel.ts
+    kind: method
+    line: 405
+  method:src/canvasPanel.ts:CanvasPanel::onMessage:
+    label: 报文分发
+    note: webview 报文总入口；各分支落盘后 reload，未知类型静默忽略
+    className: CanvasPanel
+    file: src/canvasPanel.ts
+    kind: method
+    line: 510
+  method:src/canvasPanel.ts:CanvasPanel::attachFromEditor:
+    label: 接入光标函数
+    note: 没根目录/编辑器或认不出函数就提示退出，不写文件
+    className: CanvasPanel
+    file: src/canvasPanel.ts
+    kind: method
+    line: 172
+  method:src/canvasPanel.ts:CanvasPanel::resolveFromCursor:
+    label: 光标定函数
+    note: 先按定义跳被调函数，失败再退到光标所在函数
+    className: CanvasPanel
+    file: src/canvasPanel.ts
+    kind: method
+    line: 208
+  method:src/canvasPanel.ts:CanvasPanel::resolveAt:
+    label: 适配器解析
+    note: 按 languageId/扩展名选适配器；没有适配器就记日志返回空
+    className: CanvasPanel
+    file: src/canvasPanel.ts
+    kind: method
+    line: 357
+  method:src/canvasPanel.ts:CanvasPanel::attachFocus:
+    label: 落盘一条接入
+    note: addNode + 写符号注解；写失败抛给 run 包装去报错
+    className: CanvasPanel
+    file: src/canvasPanel.ts
+    kind: method
+    line: 382
+  function:src/lang/registry.ts:detectByFile:
+    label: 按扩展名选语言
+    note: 只按扩展名，不做内容嗅探；未知类型返回 undefined
+    file: src/lang/registry.ts
+    kind: function
+    line: 28
+  function:src/lang/symbols.ts:symbolId:
+    label: 生成符号 id
+    note: 唯一的 id 生成处（kind:相对路径:qName）；宿主与适配器都调它
+    file: src/lang/symbols.ts
+    kind: function
+    line: 9
+  function:src/cppTarget.ts:resolveFunctionAt:
+    label: C++ 光标解析
+    note: provider 先答，容器不全时重试，最后退化到文本兜底
+    file: src/cppTarget.ts
+    kind: function
+    line: 445
+  function:src/cppTarget.ts:enclosingFunctionAt:
+    label: 文本兜底定位
+    note: 只读文本找包含光标的函数；括号不闭合就返回 undefined
+    file: src/cppTarget.ts
+    kind: function
+    line: 504
+  function:src/lang/typescript.ts:resolveAt:
+    label: TS 光标解析
+    note: 只用 provider 不猜符号；Variable/Constant 需是可调用绑定
+    file: src/lang/typescript.ts
+    kind: function
+    line: 96
+  function:src/core/groups.ts:loadCanvasDoc:
+    label: 读画布数据
+    note: 一次读全 nodes/symbols/groups/edges；坏文件给空段，不抛异常
+    file: src/core/groups.ts
+    kind: function
+    line: 363
+  function:src/core/groups.ts:addNode:
+    label: 追加节点
+    note: 幂等追加；重复接入不改文件
+    file: src/core/groups.ts
+    kind: function
+    line: 421
+  function:src/core/groups.ts:updateAnnotation:
+    label: 写符号注解
+    note: 合并 label/note/file/line 等字段，保留未知键
+    file: src/core/groups.ts
+    kind: function
+    line: 660
+  function:src/core/groups.ts:saveGroups:
+    label: 原子写分组
+    note: tmp+rename 落盘；保留 symbols/nodes/edges 与未知键
+    file: src/core/groups.ts
+    kind: function
+    line: 202
+  function:src/core/canvasModel.ts:buildCanvasModel:
+    label: 建层级模型
+    note: 纯函数：L0 是函数层、L1+ 是组层，不读文件不写文件
+    file: src/core/canvasModel.ts
+    kind: function
+    line: 599
+  function:src/core/groups.ts:createGroup:
+    label: 建组
+    note: 按成员推断层级；混层或空选择拒绝并给出 reason
+    file: src/core/groups.ts
+    kind: function
+    line: 870
+  function:src/core/scenes.ts:loadScenes:
+    label: 读场景文件
+    note: 缺文件=空列表；语法坏给带行列的 SCENE-YAML，不抛
+    file: src/core/scenes.ts
+    kind: function
+    line: 143
+  function:src/core/scenes.ts:validateScenes:
+    label: 校验场景
+    note: 全量校验不抛异常；error 剔除该场景，warn 仍可播
+    file: src/core/scenes.ts
+    kind: function
+    line: 167
+  function:src/core/lift.ts:buildLiftIndex:
+    label: 建跨层映射
+    note: 符号到各级组 id；每次建模重建，按下标猜会错
+    file: src/core/lift.ts
+    kind: function
+    line: 46
+  function:src/core/lift.ts:liftBeat:
+    label: 抬升一拍
+    note: 有符号映射不到组就 liftable=false，播放器必须暂停提示
+    file: src/core/lift.ts
+    kind: function
+    line: 71
+  function:media/canvas/app.jsx:App:
+    label: 画布根组件
+    note: 收模型、跑播放状态机；切层时用新 liftIndex 重新投影
+    file: media/canvas/app.jsx
+    kind: function
+    line: 56
+  function:media/canvas/bridge.js:onMessage:
+    label: 报文订阅
+    note: 订阅宿主报文；单个 handler 抛错只打日志，不拖垮画布
+    file: media/canvas/bridge.js
+    kind: function
+    line: 47
+  function:media/canvas/model.js:buildFlowEdges:
+    label: 生成画布边
+    note: 折叠 + 跨带分类 + 分配 lane；同带边仍走 smoothstep
+    file: media/canvas/model.js
+    kind: function
+    line: 313
+  function:media/canvas/edgeTypes.jsx:ChannelEdge:
+    label: 跨带边组件
+    note: 走带间沟槽 + 圆角；播放时叠加流动虚线（停止即消失）
+    file: media/canvas/edgeTypes.jsx
+    kind: function
+    line: 11
+  function:media/canvas/routing.js:routeCrossBand:
+    label: 正交布线
+    note: 纯函数算通道/行缝路径；极端布局也不绕出画布
+    file: media/canvas/routing.js
+    kind: function
+    line: 125
+  function:cli/cfiwv.ts:main:
+    label: CLI 入口
+    note: 解析 argv 分派子命令；退出码 0/1/2
+    file: cli/cfiwv.ts
+    kind: function
+    line: 752
+  function:cli/cfiwv.ts:cmdScene:
+    label: 场景命令
+    note: list/verify fail-closed；--level 走跨层校验
+    file: cli/cfiwv.ts
+    kind: function
+    line: 557
+  function:cli/cfiwv.ts:cmdExplain:
+    label: 解释命令
+    note: '--search/--anchor/--verify；画布是唯一真源，缺锚点即失败'
+    file: cli/cfiwv.ts
+    kind: function
+    line: 617
+  function:src/core/explain.ts:explain:
+    label: 解释现象
+    note: 从锚点走出有序步骤；锚点不在画布就记 unknowns 不编步骤
+    file: src/core/explain.ts
+    kind: function
+    line: 141
+  function:src/core/explain.ts:searchAnchors:
+    label: 检索锚点
+    note: 只给候选不替用户选；按命令名/标签打分
+    file: src/core/explain.ts
+    kind: function
+    line: 531
+  function:src/core/staticGraph.ts:loadStaticGraph:
+    label: 读静态图
+    note: 读 callgraph.json；坏文件返回 error 字段，不抛
+    file: src/core/staticGraph.ts
+    kind: function
+    line: 39
+nodes:
+  - function:src/extension.ts:activate
+  - method:src/codeLens.ts:AttachCodeLensProvider::provideCodeLenses
+  - method:src/canvasPanel.ts:CanvasPanel::show
+  - method:src/canvasPanel.ts:CanvasPanel::reload
+  - method:src/canvasPanel.ts:CanvasPanel::post
+  - method:src/canvasPanel.ts:CanvasPanel::model
+  - method:src/canvasPanel.ts:CanvasPanel::buildModelAt
+  - method:src/canvasPanel.ts:CanvasPanel::onMessage
+  - method:src/canvasPanel.ts:CanvasPanel::attachFromEditor
+  - method:src/canvasPanel.ts:CanvasPanel::resolveFromCursor
+  - method:src/canvasPanel.ts:CanvasPanel::resolveAt
+  - method:src/canvasPanel.ts:CanvasPanel::attachFocus
+  - function:src/lang/registry.ts:detectByFile
+  - function:src/lang/symbols.ts:symbolId
+  - function:src/cppTarget.ts:resolveFunctionAt
+  - function:src/cppTarget.ts:enclosingFunctionAt
+  - function:src/lang/typescript.ts:resolveAt
+  - function:src/core/groups.ts:loadCanvasDoc
+  - function:src/core/groups.ts:addNode
+  - function:src/core/groups.ts:updateAnnotation
+  - function:src/core/groups.ts:saveGroups
+  - function:src/core/canvasModel.ts:buildCanvasModel
+  - function:src/core/groups.ts:createGroup
+  - function:src/core/scenes.ts:loadScenes
+  - function:src/core/scenes.ts:validateScenes
+  - function:src/core/lift.ts:buildLiftIndex
+  - function:src/core/lift.ts:liftBeat
+  - function:media/canvas/app.jsx:App
+  - function:media/canvas/bridge.js:onMessage
+  - function:media/canvas/model.js:buildFlowEdges
+  - function:media/canvas/edgeTypes.jsx:ChannelEdge
+  - function:media/canvas/routing.js:routeCrossBand
+  - function:cli/cfiwv.ts:main
+  - function:cli/cfiwv.ts:cmdScene
+  - function:cli/cfiwv.ts:cmdExplain
+  - function:src/core/explain.ts:explain
+  - function:src/core/explain.ts:searchAnchors
+  - function:src/core/staticGraph.ts:loadStaticGraph
+groups:
+  - id: g-entry
+    title: 命令注册与激活
+    level: 1
+    members:
+      - function:src/extension.ts:activate
+      - method:src/codeLens.ts:AttachCodeLensProvider::provideCodeLenses
+    description: 把命令、CodeLens、状态栏按钮挂到 VS Code；只注册，不解析、不落盘
+  - id: g-host
+    title: 画布宿主管线
+    level: 1
+    members:
+      - method:src/canvasPanel.ts:CanvasPanel::show
+      - method:src/canvasPanel.ts:CanvasPanel::reload
+      - method:src/canvasPanel.ts:CanvasPanel::model
+      - method:src/canvasPanel.ts:CanvasPanel::buildModelAt
+      - method:src/canvasPanel.ts:CanvasPanel::post
+      - method:src/canvasPanel.ts:CanvasPanel::onMessage
+    description: 托管 webview 面板、重读磁盘、组装并投递模型、接住 webview 报文
+  - id: g-attach
+    title: 接入解析（光标 → 符号）
+    level: 1
+    members:
+      - method:src/canvasPanel.ts:CanvasPanel::attachFromEditor
+      - method:src/canvasPanel.ts:CanvasPanel::resolveFromCursor
+      - method:src/canvasPanel.ts:CanvasPanel::resolveAt
+      - method:src/canvasPanel.ts:CanvasPanel::attachFocus
+    description: 光标 → 适配器解析 → 规范符号：认不出函数就提示退出，不落盘
+  - id: g-lang-registry
+    title: 适配器注册与符号 id
+    level: 1
+    members:
+      - function:src/lang/registry.ts:detectByFile
+      - function:src/lang/symbols.ts:symbolId
+    description: 唯一知道「有哪些语言」与「符号 id 长什么样」的地方
+  - id: g-lang-adapter
+    title: 适配器实现（C++ 兜底 / TS provider）
+    level: 1
+    members:
+      - function:src/cppTarget.ts:resolveFunctionAt
+      - function:src/cppTarget.ts:enclosingFunctionAt
+      - function:src/lang/typescript.ts:resolveAt
+    description: 两家适配器：C++ 允许文本兜底，TS 只信 provider；失败原因写进返回值
+  - id: g-canvas-data
+    title: 画布数据读写（groups.yaml）
+    level: 1
+    members:
+      - function:src/core/groups.ts:loadCanvasDoc
+      - function:src/core/groups.ts:addNode
+      - function:src/core/groups.ts:updateAnnotation
+      - function:src/core/groups.ts:saveGroups
+    description: groups.yaml 是唯一真源；读坏给空段、写用 tmp+rename
+  - id: g-canvas-model
+    title: 层级模型与建组
+    level: 1
+    members:
+      - function:src/core/canvasModel.ts:buildCanvasModel
+      - function:src/core/groups.ts:createGroup
+    description: 数据到图（纯函数投影）与用户建组；不承担任何 IO
+  - id: g-scenes
+    title: 场景校验与跨层映射
+    level: 1
+    members:
+      - function:src/core/scenes.ts:loadScenes
+      - function:src/core/scenes.ts:validateScenes
+      - function:src/core/lift.ts:buildLiftIndex
+      - function:src/core/lift.ts:liftBeat
+    description: 场景只写 L0；校验 fail-closed，播放时按层级抬升，抬不动就说
+  - id: g-webview-entry
+    title: webview 入口与报文桥
+    level: 1
+    members:
+      - function:media/canvas/app.jsx:App
+      - function:media/canvas/bridge.js:onMessage
+    description: 画布根组件与宿主报文订阅；消息坏了只打日志
+  - id: g-webview-edges
+    title: 图模型与边路由
+    level: 1
+    members:
+      - function:media/canvas/model.js:buildFlowEdges
+      - function:media/canvas/edgeTypes.jsx:ChannelEdge
+      - function:media/canvas/routing.js:routeCrossBand
+    description: 模型折成 React Flow 边、跨带分类与 lane、正交布线
+  - id: g-cli
+    title: CLI 入口与子命令
+    level: 1
+    members:
+      - function:cli/cfiwv.ts:main
+      - function:cli/cfiwv.ts:cmdScene
+      - function:cli/cfiwv.ts:cmdExplain
+    description: 同核心代码的无头出口；scene/explain 都是 fail-closed
+  - id: g-explain
+    title: 现象解释与静态证据
+    level: 1
+    members:
+      - function:src/core/explain.ts:explain
+      - function:src/core/explain.ts:searchAnchors
+      - function:src/core/staticGraph.ts:loadStaticGraph
+    description: 从锚点给出有序步骤，静态 callgraph 只当证据，不覆盖画布事实
+  - id: mod-host
+    title: 扩展宿主（VS Code 集成）
+    level: 2
+    members:
+      - group:g-entry
+      - group:g-host
+      - group:g-attach
+    description: 命令/CodeLens 入口、webview 面板托管、接入与重绘的一条链
+    layer: host
+  - id: mod-lang
+    title: 语言适配
+    level: 2
+    members:
+      - group:g-lang-registry
+      - group:g-lang-adapter
+    description: 把光标或文件映射成规范符号 id；失败必须说原因，不能编符号
+    layer: feature
+  - id: mod-core
+    title: 核心数据（groups.yaml / 模型 / 场景）
+    level: 2
+    members:
+      - group:g-canvas-data
+      - group:g-canvas-model
+      - group:g-scenes
+    description: 可提交的 YAML 真源 + 纯函数模型 + 场景校验/抬升
+    layer: feature
+  - id: mod-render
+    title: 画布渲染（webview）
+    level: 2
+    members:
+      - group:g-webview-entry
+      - group:g-webview-edges
+    description: 收到模型后画带/画边/播节拍；只是模型与场景的投影
+    layer: feature
+  - id: mod-tooling
+    title: 解释与 CLI（离线证据）
+    level: 2
+    members:
+      - group:g-cli
+      - group:g-explain
+    description: 不上 VS Code 也能读同一批数据；解释与校验都只认画布事实
+    layer: support
+edges:
+  - from: function:src/extension.ts:activate
+    to: method:src/canvasPanel.ts:CanvasPanel::show
+    label: 命令 cfiwv.canvasOpen
+    kind: manual
+  - from: function:src/extension.ts:activate
+    to: method:src/canvasPanel.ts:CanvasPanel::attachFromEditor
+    label: 命令 cfiwv.attach
+    kind: manual
+  - from: function:src/extension.ts:activate
+    to: method:src/codeLens.ts:AttachCodeLensProvider::provideCodeLenses
+    label: 注册 CodeLens
+    kind: manual
+  - from: function:src/extension.ts:activate
+    to: function:src/lang/registry.ts:detectByFile
+    label: 状态栏可见性
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::show
+    to: method:src/canvasPanel.ts:CanvasPanel::reload
+    label: 打开后重读
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::reload
+    to: function:src/core/groups.ts:loadCanvasDoc
+    label: 读真源
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::reload
+    to: method:src/canvasPanel.ts:CanvasPanel::post
+    label: 读后重绘
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::post
+    to: method:src/canvasPanel.ts:CanvasPanel::model
+    label: 取模型
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::model
+    to: method:src/canvasPanel.ts:CanvasPanel::buildModelAt
+    label: 唯一建模路径
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::buildModelAt
+    to: function:src/core/canvasModel.ts:buildCanvasModel
+    label: L0/L1 模型
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::buildModelAt
+    to: function:src/core/lift.ts:buildLiftIndex
+    label: 跨层映射表
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::buildModelAt
+    to: function:src/core/scenes.ts:loadScenes
+    label: 读场景
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::buildModelAt
+    to: function:src/core/scenes.ts:validateScenes
+    label: 校验场景
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::onMessage
+    to: method:src/canvasPanel.ts:CanvasPanel::reload
+    label: 落盘后重读
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::onMessage
+    to: method:src/canvasPanel.ts:CanvasPanel::buildModelAt
+    label: 解释用全量 L0
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::onMessage
+    to: method:src/canvasPanel.ts:CanvasPanel::attachFocus
+    label: pickFunction
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::onMessage
+    to: function:src/core/groups.ts:createGroup
+    label: 框选建组
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::onMessage
+    to: function:src/core/groups.ts:saveGroups
+    label: 保存分组
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::onMessage
+    to: function:src/core/explain.ts:explain
+    label: 解释请求
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::onMessage
+    to: function:src/core/explain.ts:searchAnchors
+    label: 现象检索
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::onMessage
+    to: function:src/core/staticGraph.ts:loadStaticGraph
+    label: 静态证据
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::attachFromEditor
+    to: method:src/canvasPanel.ts:CanvasPanel::resolveFromCursor
+    label: 光标解析
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::attachFromEditor
+    to: method:src/canvasPanel.ts:CanvasPanel::attachFocus
+    label: 落盘
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::attachFromEditor
+    to: method:src/canvasPanel.ts:CanvasPanel::show
+    label: 打开面板
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::attachFromEditor
+    to: function:src/core/groups.ts:loadCanvasDoc
+    label: 查是否已接入
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::resolveFromCursor
+    to: method:src/canvasPanel.ts:CanvasPanel::resolveAt
+    label: 交给适配器
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::resolveAt
+    to: function:src/lang/typescript.ts:resolveAt
+    label: adapter 契约
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::resolveAt
+    to: function:src/lang/registry.ts:detectByFile
+    label: 兜底选语言
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::attachFocus
+    to: function:src/core/groups.ts:addNode
+    label: 加节点
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::attachFocus
+    to: function:src/core/groups.ts:updateAnnotation
+    label: 写注解
+    kind: manual
+  - from: function:src/lang/typescript.ts:resolveAt
+    to: function:src/lang/symbols.ts:symbolId
+    label: 生成 id
+    kind: manual
+  - from: method:src/canvasPanel.ts:CanvasPanel::post
+    to: function:media/canvas/bridge.js:onMessage
+    label: postMessage canvas
+    kind: manual
+  - from: function:media/canvas/app.jsx:App
+    to: function:media/canvas/bridge.js:onMessage
+    label: 订阅宿主报文
+    kind: manual
+  - from: function:media/canvas/app.jsx:App
+    to: function:media/canvas/model.js:buildFlowEdges
+    label: 模型折成边
+    kind: manual
+  - from: function:media/canvas/app.jsx:App
+    to: function:src/core/lift.ts:liftBeat
+    label: 播放时抬升
+    kind: manual
+  - from: function:media/canvas/edgeTypes.jsx:ChannelEdge
+    to: function:media/canvas/routing.js:routeCrossBand
+    label: 跨带布线
+    kind: manual
+  - from: function:cli/cfiwv.ts:main
+    to: function:cli/cfiwv.ts:cmdScene
+    label: scene 子命令
+    kind: manual
+  - from: function:cli/cfiwv.ts:main
+    to: function:cli/cfiwv.ts:cmdExplain
+    label: explain 子命令
+    kind: manual
+  - from: function:cli/cfiwv.ts:cmdScene
+    to: function:src/core/scenes.ts:loadScenes
+    label: 读场景
+    kind: manual
+  - from: function:cli/cfiwv.ts:cmdScene
+    to: function:src/core/scenes.ts:validateScenes
+    label: 校验场景
+    kind: manual
+  - from: function:cli/cfiwv.ts:cmdScene
+    to: function:src/core/lift.ts:buildLiftIndex
+    label: '--level 跨层'
+    kind: manual
+  - from: function:cli/cfiwv.ts:cmdExplain
+    to: function:src/core/explain.ts:explain
+    label: 出步骤
+    kind: manual
+  - from: function:cli/cfiwv.ts:cmdExplain
+    to: function:src/core/explain.ts:searchAnchors
+    label: 找锚点
+    kind: manual
+  - from: function:cli/cfiwv.ts:cmdExplain
+    to: function:src/core/staticGraph.ts:loadStaticGraph
+    label: 静态证据
+    kind: manual

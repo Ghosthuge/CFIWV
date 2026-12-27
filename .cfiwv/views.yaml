@@ -1,0 +1,13 @@
+schema: cfiwv-views/1
+views:
+  - id: architecture
+    kind: framework
+    level: 2
+    title: 两个入口，共用一套核心
+    note: 编辑器与 CLI 共用地图和校验逻辑。画布前端接收宿主投递的模型，不直接读盘。
+    nodes: [group:mod-lang, group:mod-render, group:mod-facts, group:mod-host, group:mod-canvas, group:mod-cli, group:mod-design]
+    layout:
+      grid:
+        - [group:mod-lang, group:mod-render, group:mod-facts]
+        - [group:mod-host, group:mod-canvas, group:mod-cli]
+        - [group:mod-host, group:mod-design, group:mod-cli]

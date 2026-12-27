@@ -1,0 +1,14 @@
+schema: cfiwv-aliases/1
+# 高频长 id 的短名（仅作者面；写回时工具会展开成全 id）
+aliases:
+  activate: function:src/extension.ts:activate
+  reload: method:src/canvasPanel.ts:CanvasPanel::reload
+  post: method:src/canvasPanel.ts:CanvasPanel::post
+  onMessage: method:src/canvasPanel.ts:CanvasPanel::onMessage
+  attachFromEditor: method:src/canvasPanel.ts:CanvasPanel::attachFromEditor
+  buildFacts: function:src/core/facts.ts:buildFacts
+  buildCanvasModel: function:src/core/canvasModel.ts:buildCanvasModel
+  runCanvasCheck: function:src/core/canvasCheck.ts:runCanvasCheck
+  App: function:media/canvas/app.jsx:App
+  cmdExplain: function:cli/cfiwv.ts:cmdExplain
+  cmdMapScaffold: function:cli/cfiwv.ts:cmdMapScaffold

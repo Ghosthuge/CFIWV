@@ -1,0 +1,639 @@
+# 示例：来自 center_std 模块化分支的真实架构图，整份复制，仅形态参考。
+# - 它教「模块怎么映射三带、members 怎么引用、边怎么写」；
+# - 里面的模块名、file:line、CMake target 都是那个仓库的事实，不要搬到别的仓库；
+# - 真实图请按 references/00-流程与产物.md 的 S0–S6 重新取证，不要照抄这份。
+schema: cfiwv-groups/1
+profile: service
+# 顶层一句话：系统对外提供什么能力（画布头部会显示它）
+summary: 中心机收 TLS 与 MCP 两条入口，经状态机与 AI 编排落到领域服务；5 个 L2 模块覆盖 10 个模块库 + 装配根（可执行 center）
+symbols:
+  # ============ center_net：TLS 收帧与连接 ============
+  method:src/net/tls_server.cpp:TlsServer::start:
+    label: 起 TLS 监听
+    note: 建 TLS 上下文并起监听线程；证书或私钥读不到就返回失败，不起半个服务
+    file: src/net/tls_server.cpp
+    line: 14
+    kind: method
+    className: TlsServer
+  method:src/net/tls_server.cpp:TlsServer::handleClient:
+    label: 握手与收帧
+    note: 每连接一个线程：TLS 握手后按 HEAD/TAIL 切帧并回调；断开即清理认证态
+    file: src/net/tls_server.cpp
+    line: 116
+    kind: method
+    className: TlsServer
+  # ============ center_base：util + protocol（含 center_ports）============
+  method:src/protocol/protocol.h:ProtocolParser::deserialize:
+    label: 帧解析
+    note: 把字节帧解成 CMD/REQ/TLV；长度或尾标不对返回 false，调用方只打日志丢弃
+    file: src/protocol/protocol.h
+    line: 319
+    kind: method
+    className: ProtocolParser
+  function:src/util/state_file.cpp:atomicWriteJson:
+    label: 原子写 JSON
+    note: 临时文件加 rename 原子落盘；失败返回 false 且不破坏旧文件
+    file: src/util/state_file.cpp
+    line: 59
+    kind: function
+  # ============ center_auth：PSK 鉴权 ============
+  method:src/auth/auth_verifier.cpp:AuthVerifier::verify:
+    label: PSK 鉴权
+    note: 校验握手 HMAC 与时间窗；失败只回原因，不改任何连接外的状态
+    file: src/auth/auth_verifier.cpp
+    line: 37
+    kind: method
+    className: AuthVerifier
+  method:src/auth/auth_verifier.cpp:AuthVerifier::hmacSha256Hex:
+    label: 算 HMAC 摘要
+    note: 对 device:ts 用 PSK 算 HMAC-SHA256 十六进制；只算不比，比较在 verify 里做
+    file: src/auth/auth_verifier.cpp
+    line: 21
+    kind: method
+    className: AuthVerifier
+  # ============ center_mcp：MCP 工具桥 ============
+  method:src/mcp/mcp_bridge.cpp:McpBridge::start:
+    label: 起 MCP 监听
+    note: 先起明文 8765 再起 TLS 8766；TLS 失败不拖垮明文，只记原因
+    file: src/mcp/mcp_bridge.cpp
+    line: 203
+    kind: method
+    className: McpBridge
+  function:src/mcp/mcp_bridge.cpp:handleMcpPost:
+    label: MCP 请求入口
+    note: 明文与 TLS 共用的 POST /mcp；token 缺失或错乱直接 401，不进业务
+    file: src/mcp/mcp_bridge.cpp
+    line: 142
+    kind: function
+  method:src/mcp/mcp_registry.h:McpRegistry::call:
+    label: 工具派发
+    note: 按工具名调用 handler 并回 content/isError；未知工具或抛异常都置 isError
+    file: src/mcp/mcp_registry.h
+    line: 274
+    kind: method
+    className: McpRegistry
+  method:src/mcp/mcp_tool_port.cpp:McpToolPort::call:
+    label: 工具端口
+    note: 进程内唯一工具汇聚点：参数非法也记账为失败，不打断模型轮次
+    file: src/mcp/mcp_tool_port.cpp
+    line: 62
+    kind: method
+    className: McpToolPort
+  function:src/mcp/mcp_tools.cpp:registerMcpTools:
+    label: 注册工具组
+    note: 装配期注册一次工具组并拼注册期快照；只注册，不调用工具
+    file: src/mcp/mcp_tools.cpp
+    line: 364
+    kind: function
+  function:src/mcp/mcp_daily_task_tools.cpp:handleFeedback:
+    label: 出口回写工具
+    note: MCP daily_task_feedback：定位到具体一格后只走引擎出口，不直接改状态
+    file: src/mcp/mcp_daily_task_tools.cpp
+    line: 427
+    kind: function
+  # ============ center_logic：CMD 状态机与分发 ============
+  method:src/logic/logic_dispatcher.h:LogicDispatcher::dispatch:
+    label: 按 CMD 分发
+    note: 按 CMD 找状态机并 handle；未注册的 CMD 只打 WARN，不兜底执行
+    file: src/logic/logic_dispatcher.h
+    line: 50
+    kind: method
+    className: LogicDispatcher
+  method:src/logic/ai_state_machine.cpp:AiStateMachine::handle:
+    label: 对话命令
+    note: 处理 AUTH 之后放开的所有 AI 子命令；字段不全就回错误帧，不起生成
+    file: src/logic/ai_state_machine.cpp
+    line: 309
+    kind: method
+    className: AiStateMachine
+  method:src/logic/ai_state_machine.cpp:AiStateMachine::runGeneration:
+    label: 对话生成
+    note: 起一轮生成线程：边收边推 0x0A 帧，成功收尾才把这一轮写进历史
+    file: src/logic/ai_state_machine.cpp
+    line: 451
+    kind: method
+    className: AiStateMachine
+  method:src/logic/goals_state_machine.cpp:GoalsStateMachine::handleDailyFeedback:
+    label: 出口回写解析
+    note: 解析端上「点了哪个出口」并交回调；date/status 缺失就整条丢弃
+    file: src/logic/goals_state_machine.cpp
+    line: 214
+    kind: method
+    className: GoalsStateMachine
+  # ============ center_ai：上下文 / 工具循环 / 模型通道 ============
+  method:src/ai/ai_gateway.cpp:AiGateway::streamTraced:
+    label: 一次模型调用
+    note: 所有 ask* 的汇聚点：装历史与槽位后直连模型；通道不可用即明确报错
+    file: src/ai/ai_gateway.cpp
+    line: 442
+    kind: method
+    className: AiGateway
+  method:src/ai/context_budget.cpp:ContextAssembler::trimHistory:
+    label: 裁历史
+    note: 按 token 预算从旧到新丢历史；system 永不丢，全丢就退化成空历史
+    file: src/ai/context_budget.cpp
+    line: 115
+    kind: method
+    className: ContextAssembler
+  function:src/ai/context_budget.cpp:fitToolsForBudget:
+    label: 裁工具
+    note: 按预算裁工具并保住提示词点名的置顶工具；被裁名字写进报告
+    file: src/ai/context_budget.cpp
+    line: 285
+    kind: function
+  method:src/ai/tool_loop.cpp:AgentRuntime::run:
+    label: 工具循环
+    note: 多轮「模型 → 工具 → 再问」循环；轮数用尽强制出答案，断开即收尾
+    file: src/ai/tool_loop.cpp
+    line: 185
+    kind: method
+    className: AgentRuntime
+  method:src/ai/openai_gateway.cpp:OpenAiGateway::chatStream:
+    label: 流式请求
+    note: 向 OpenAI 兼容端点发流式请求；连不上返回负 rc 并留 lastError
+    file: src/ai/openai_gateway.cpp
+    line: 131
+    kind: method
+    className: OpenAiGateway
+  function:src/ai/openai_sse.cpp:parseOpenAiSSELine:
+    label: 解析 SSE
+    note: 把一行 SSE 解成 AIEvent（正文/思考/工具增量）；认不出的行返回 false 跳过
+    file: src/ai/openai_sse.cpp
+    line: 80
+    kind: function
+  # ============ center_service：领域引擎与存储 ============
+  method:src/service/daily_task_engine.cpp:DailyTaskEngine::tickOnce:
+    label: 每日节拍
+    note: 一拍里先收口跨天未上报，再补今天、夜里预生成明天；失败只影响这一拍
+    file: src/service/daily_task_engine.cpp
+    line: 277
+    kind: method
+    className: DailyTaskEngine
+  method:src/service/daily_task_engine.cpp:DailyTaskEngine::generateInto:
+    label: 生成一件
+    note: 挑维度、拼提示词、调模型、校验后入库；多次失败落保底件并留原因
+    file: src/service/daily_task_engine.cpp
+    line: 717
+    kind: method
+    className: DailyTaskEngine
+  method:src/service/daily_task_engine.cpp:DailyTaskEngine::applyFeedback:
+    label: 出口结算
+    note: 唯一出口：写状态、发经验与兴趣信号、再触发评价；评价失败不影响出口
+    file: src/service/daily_task_engine.cpp
+    line: 337
+    kind: method
+    className: DailyTaskEngine
+  method:src/service/daily_task.cpp:DailyTaskStore::setStatus:
+    label: 任务状态落库
+    note: 改内存里那一格的状态并立刻落盘；找不到这一格返回 false
+    file: src/service/daily_task.cpp
+    line: 1514
+    kind: method
+    className: DailyTaskStore
+  method:src/service/daily_task.cpp:DailyTaskStore::save:
+    label: 状态落盘
+    note: 整份任务表原子写回 JSON；写失败返回 false，旧文件保持原样
+    file: src/service/daily_task.cpp
+    line: 1435
+    kind: method
+    className: DailyTaskStore
+  method:src/service/attribute_store.cpp:AttributeStore::recordOutcome:
+    label: 更新 θ/SE
+    note: 按 IRT 更新属性 θ/SE 并追加 eval_events；没有事件表就不动 θ
+    file: src/service/attribute_store.cpp
+    line: 760
+    kind: method
+    className: AttributeStore
+  method:src/service/task_scheduler.cpp:TaskScheduler::executeTask:
+    label: 执行定时任务
+    note: 拼提示词调模型产出并判产物；失败按类别进退避队列，不无限重试
+    file: src/service/task_scheduler.cpp
+    line: 514
+    kind: method
+    className: TaskScheduler
+  # ============ center_device：设备注册与下发 ============
+  method:src/device/device_manager_logic.cpp:DeviceManagerLogic::setDeviceInfo:
+    label: 设备注册写入
+    note: 按 peer 无条件覆盖内存表的 id/类型/描述并把 lastSeenTime 归零，再落 SQLite（无则建、有则更）；deviceId 为空由调用方拒，其余字段空照样写
+    file: src/device/device_manager_logic.cpp
+    line: 15
+    kind: method
+    className: DeviceManagerLogic
+  method:src/device/device_controller.cpp:DeviceController::executeCtrlTags:
+    label: 控制指令下发
+    note: 从回复文本里抠控制标签逐条下发；解析不出标签就不发，只返回计数
+    file: src/device/device_controller.cpp
+    line: 70
+    kind: method
+    className: DeviceController
+  # ============ center_rag：检索 / 材料 / 长期记忆 ============
+  function:src/rag/rag_services.cpp:buildRagServices:
+    label: 装配检索
+    note: 按依赖序装配检索组件；失败只降级成「未就绪」，不影响其余功能
+    file: src/rag/rag_services.cpp
+    line: 99
+    kind: function
+  method:src/rag/retrieve/hybrid_retriever.cpp:HybridRetriever::search:
+    label: 混合检索
+    note: 向量与全文召回后融合排序；库没装配时返回空集并留错，不抛异常
+    file: src/rag/retrieve/hybrid_retriever.cpp
+    line: 95
+    kind: method
+    className: HybridRetriever
+  method:src/rag/longterm_store.cpp:LongtermStore::write:
+    label: 写长期记忆
+    note: 长期记忆正文写库并回 doc_id；写失败回错误串，不静默当成功
+    file: src/rag/longterm_store.cpp
+    line: 16
+    kind: method
+    className: LongtermStore
+  # ============ center_prompt：提示词资产与渲染 ============
+  function:src/prompt/prompt_source.cpp:runtimePromptText:
+    label: 取提示词正文
+    note: 运行时那份 → 缺省资产 → 都读不到就返回空串并报错，绝不现编内容
+    file: src/prompt/prompt_source.cpp
+    line: 66
+    kind: function
+  function:src/prompt/default_prompts.cpp:installDefaultPrompts:
+    label: 装提示词资产
+    note: 装配期只补缺、不覆盖主人改过的那份；装不上只打 WARN，不带病运行
+    file: src/prompt/default_prompts.cpp
+    line: 230
+    kind: function
+  # ============ center_app：装配根 + 生命周期 ============
+  function:src/main.cpp:main:
+    label: 进程入口
+    note: 子命令 → 参数 → 信号 → 装配 → 启动/停机；任一段非 0 就立刻退出
+    file: src/main.cpp
+    line: 16
+    kind: function
+  function:src/app/composition_root.cpp:compose:
+    label: 装配根
+    note: 按依赖序造服务、接回调、注册工具组；装配期 fail-closed 就置非 0 退出码
+    file: src/app/composition_root.cpp
+    line: 136
+    kind: function
+  function:src/app/lifecycle.cpp:runServer:
+    label: 启动与停机
+    note: 接 TLS 回调、起看门狗、tls.start、自检、200ms 主循环、停服 join；失败返回 1
+    file: src/app/lifecycle.cpp
+    line: 63
+    kind: function
+nodes:
+  # host：对外接入
+  - method:src/net/tls_server.cpp:TlsServer::start
+  - method:src/net/tls_server.cpp:TlsServer::handleClient
+  - method:src/auth/auth_verifier.cpp:AuthVerifier::verify
+  - method:src/auth/auth_verifier.cpp:AuthVerifier::hmacSha256Hex
+  - method:src/mcp/mcp_bridge.cpp:McpBridge::start
+  - function:src/mcp/mcp_bridge.cpp:handleMcpPost
+  - method:src/mcp/mcp_registry.h:McpRegistry::call
+  - method:src/mcp/mcp_tool_port.cpp:McpToolPort::call
+  - function:src/mcp/mcp_tools.cpp:registerMcpTools
+  - function:src/mcp/mcp_daily_task_tools.cpp:handleFeedback
+  # feature：请求运行时
+  - method:src/logic/logic_dispatcher.h:LogicDispatcher::dispatch
+  - method:src/logic/ai_state_machine.cpp:AiStateMachine::handle
+  - method:src/logic/ai_state_machine.cpp:AiStateMachine::runGeneration
+  - method:src/logic/goals_state_machine.cpp:GoalsStateMachine::handleDailyFeedback
+  - method:src/ai/ai_gateway.cpp:AiGateway::streamTraced
+  - method:src/ai/context_budget.cpp:ContextAssembler::trimHistory
+  - function:src/ai/context_budget.cpp:fitToolsForBudget
+  - method:src/ai/tool_loop.cpp:AgentRuntime::run
+  - method:src/ai/openai_gateway.cpp:OpenAiGateway::chatStream
+  - function:src/ai/openai_sse.cpp:parseOpenAiSSELine
+  # feature：领域服务
+  - method:src/service/daily_task_engine.cpp:DailyTaskEngine::tickOnce
+  - method:src/service/daily_task_engine.cpp:DailyTaskEngine::generateInto
+  - method:src/service/daily_task_engine.cpp:DailyTaskEngine::applyFeedback
+  - method:src/service/daily_task.cpp:DailyTaskStore::setStatus
+  - method:src/service/daily_task.cpp:DailyTaskStore::save
+  - method:src/service/attribute_store.cpp:AttributeStore::recordOutcome
+  - method:src/service/task_scheduler.cpp:TaskScheduler::executeTask
+  - method:src/device/device_manager_logic.cpp:DeviceManagerLogic::setDeviceInfo
+  - method:src/device/device_controller.cpp:DeviceController::executeCtrlTags
+  # support：数据与检索
+  - function:src/rag/rag_services.cpp:buildRagServices
+  - method:src/rag/retrieve/hybrid_retriever.cpp:HybridRetriever::search
+  - method:src/rag/longterm_store.cpp:LongtermStore::write
+  - function:src/prompt/prompt_source.cpp:runtimePromptText
+  - function:src/prompt/default_prompts.cpp:installDefaultPrompts
+  # support：运行支撑
+  - method:src/protocol/protocol.h:ProtocolParser::deserialize
+  - function:src/util/state_file.cpp:atomicWriteJson
+  - function:src/main.cpp:main
+  - function:src/app/composition_root.cpp:compose
+  - function:src/app/lifecycle.cpp:runServer
+groups:
+  # ---------- host：对外接入（3 个 target）----------
+  - id: g-net
+    title: center_net（TLS 收帧与连接）
+    level: 1
+    members:
+      - method:src/net/tls_server.cpp:TlsServer::start
+      - method:src/net/tls_server.cpp:TlsServer::handleClient
+    description: CMake target center_net（src/net/*）：TLS 监听 + 每连接一线程的握手与按 HEAD/TAIL 切帧；证书或私钥读不到就不起半个服务
+  - id: g-auth
+    title: center_auth（PSK 鉴权）
+    level: 1
+    members:
+      - method:src/auth/auth_verifier.cpp:AuthVerifier::verify
+      - method:src/auth/auth_verifier.cpp:AuthVerifier::hmacSha256Hex
+    description: CMake target center_auth（src/auth/*）：时间窗 + PSK-HMAC 校验；失败只回原因串，不改连接外任何状态
+  - id: g-mcp
+    title: center_mcp（MCP 工具桥）
+    level: 1
+    members:
+      - method:src/mcp/mcp_bridge.cpp:McpBridge::start
+      - function:src/mcp/mcp_bridge.cpp:handleMcpPost
+      - method:src/mcp/mcp_registry.h:McpRegistry::call
+      - method:src/mcp/mcp_tool_port.cpp:McpToolPort::call
+      - function:src/mcp/mcp_tools.cpp:registerMcpTools
+      - function:src/mcp/mcp_daily_task_tools.cpp:handleFeedback
+    description: CMake target center_mcp（src/mcp/*）：明文 8765 + TLS 8766 两条监听共用一套鉴权与 JSON-RPC，派发到 tools/call 再进注册表；token 缺失直接 401
+  # ---------- feature：请求运行时（2 个 target）----------
+  - id: g-logic
+    title: center_logic（CMD 状态机与分发）
+    level: 1
+    members:
+      - method:src/logic/logic_dispatcher.h:LogicDispatcher::dispatch
+      - method:src/logic/ai_state_machine.cpp:AiStateMachine::handle
+      - method:src/logic/ai_state_machine.cpp:AiStateMachine::runGeneration
+      - method:src/logic/goals_state_machine.cpp:GoalsStateMachine::handleDailyFeedback
+    description: CMake target center_logic（src/logic/*）：一个 CMD 一台状态机，dispatch 按 CMD 路由；未注册 CMD 只打 WARN，字段不全回错误帧
+  - id: g-ai
+    title: center_ai（上下文/工具循环/模型通道）
+    level: 1
+    members:
+      - method:src/ai/ai_gateway.cpp:AiGateway::streamTraced
+      - method:src/ai/context_budget.cpp:ContextAssembler::trimHistory
+      - function:src/ai/context_budget.cpp:fitToolsForBudget
+      - method:src/ai/tool_loop.cpp:AgentRuntime::run
+      - method:src/ai/openai_gateway.cpp:OpenAiGateway::chatStream
+      - function:src/ai/openai_sse.cpp:parseOpenAiSSELine
+    description: CMake target center_ai（src/ai/*）：历史与工具按预算裁剪、跑多轮工具循环、直连 OpenAI 兼容通道；通道不可用即明确报错，不静默回退
+  # ---------- feature：领域服务（2 个 target）----------
+  - id: g-service
+    title: center_service（领域引擎与存储）
+    level: 1
+    members:
+      - method:src/service/daily_task_engine.cpp:DailyTaskEngine::tickOnce
+      - method:src/service/daily_task_engine.cpp:DailyTaskEngine::generateInto
+      - method:src/service/daily_task_engine.cpp:DailyTaskEngine::applyFeedback
+      - method:src/service/daily_task.cpp:DailyTaskStore::setStatus
+      - method:src/service/daily_task.cpp:DailyTaskStore::save
+      - method:src/service/attribute_store.cpp:AttributeStore::recordOutcome
+      - method:src/service/task_scheduler.cpp:TaskScheduler::executeTask
+    description: CMake target center_service（src/service/*）：每日任务按配额补齐并生成、出口只走 applyFeedback 一处、属性按 IRT 更新、定时任务到点执行；失败只影响这一拍
+  - id: g-device
+    title: center_device（设备注册与下发）
+    level: 1
+    members:
+      - method:src/device/device_manager_logic.cpp:DeviceManagerLogic::setDeviceInfo
+      - method:src/device/device_controller.cpp:DeviceController::executeCtrlTags
+    description: CMake target center_device（src/device/*）：按 peer 无条件覆盖设备注册信息并落 SQLite（无则建、有则更）、从回复里抠控制标签下发；标签解析不出就不发，字段空照样覆盖
+  # ---------- support：数据与检索（2 个 target）----------
+  - id: g-rag
+    title: center_rag（检索/材料/长期记忆）
+    level: 1
+    members:
+      - function:src/rag/rag_services.cpp:buildRagServices
+      - method:src/rag/retrieve/hybrid_retriever.cpp:HybridRetriever::search
+      - method:src/rag/longterm_store.cpp:LongtermStore::write
+    description: CMake target center_rag（src/rag/*，含检索/材料/入库/长期记忆）：按依赖序装配检索组件并做向量+全文混合召回；未装配时明确报「未就绪」而不是空转
+  - id: g-prompt
+    title: center_prompt（提示词资产与渲染）
+    level: 1
+    members:
+      - function:src/prompt/prompt_source.cpp:runtimePromptText
+      - function:src/prompt/default_prompts.cpp:installDefaultPrompts
+    description: CMake target center_prompt（src/prompt/*）：装配期只补缺地安装提示词资产，运行时取模板正文（运行时那份优先、其次缺省资产）；都读不到返回空串并报错
+  # ---------- support：运行支撑（2 个 target）----------
+  - id: g-base
+    title: center_base（util + protocol + ports）
+    level: 1
+    members:
+      - method:src/protocol/protocol.h:ProtocolParser::deserialize
+      - function:src/util/state_file.cpp:atomicWriteJson
+    description: CMake target center_base（src/util + src/protocol 合成，附带纯头文件的 center_ports）：帧解析与原子落盘等基座能力；解析/写入失败一律返回 false，不抛也不留半份
+  - id: g-app
+    title: center_app（装配根 + 生命周期）
+    level: 1
+    members:
+      - function:src/main.cpp:main
+      - function:src/app/composition_root.cpp:compose
+      - function:src/app/lifecycle.cpp:runServer
+    description: CMake target center（src/app/* + src/main.cpp，8 层表 L7 装配根）：参数 fail-closed → compose 按依赖序装配 → 启动/主循环/优雅停机；装配失败以非 0 退出码收场
+  # ---------- L2 模块（声明顺序 = 列顺序：入口 → 运行时 → 领域 → 数据 → 支撑）----------
+  - id: mod-access
+    title: 对外接入（TLS 协议网关 + MCP 桥）
+    level: 2
+    layer: host
+    members:
+      - group:g-net
+      - group:g-auth
+      - group:g-mcp
+    description: 两条对外入口——设备端 TLS 协议与外部 MCP；只做收帧、鉴权、CMD/MCP 派发，不含业务判断（target：center_net / center_auth / center_mcp）
+  - id: mod-runtime
+    title: 请求运行时（状态机 → 上下文 → 工具 → 模型）
+    level: 2
+    layer: feature
+    members:
+      - group:g-logic
+      - group:g-ai
+    description: 请求主干：状态机按 CMD 分支生成，AI 侧组装上下文、经工具端口跑循环并直连模型（target：center_logic / center_ai）
+  - id: mod-domain
+    title: 领域服务（每日任务/评价/调度/设备）
+    level: 2
+    layer: feature
+    members:
+      - group:g-service
+      - group:g-device
+    description: 业务判定都在这里：每日任务生成与出口结算、属性评价、定时任务执行、设备注册与下行（target：center_service / center_device）
+  - id: mod-data
+    title: 数据与检索（检索·落盘·提示词资产）
+    level: 2
+    layer: support
+    members:
+      - group:g-rag
+      - group:g-prompt
+    description: 支撑运行时：RAG 检索与长期记忆、提示词资产与渲染（target：center_rag / center_prompt）
+  - id: mod-ops
+    title: 运行支撑（基础设施 + 装配根）
+    level: 2
+    layer: support
+    members:
+      - group:g-base
+      - group:g-app
+    description: 进程级支撑：util/protocol 基座与装配根/生命周期（target：center_base / center_app）
+edges:
+  # ===== 装配根：入口 → 装配 → 启动（src/app/ + main.cpp）=====
+  - from: function:src/main.cpp:main
+    to: function:src/app/composition_root.cpp:compose
+    label: 装配（依赖序，见 main ④）
+    kind: confirmed
+  - from: function:src/main.cpp:main
+    to: function:src/app/lifecycle.cpp:runServer
+    label: 启动 → 主循环 → 停机（main ⑤）
+    kind: confirmed
+  - from: function:src/app/composition_root.cpp:compose
+    to: function:src/mcp/mcp_tools.cpp:registerMcpTools
+    label: 装配末尾注册工具组（composition_root:1630）
+    kind: confirmed
+  - from: function:src/app/composition_root.cpp:compose
+    to: function:src/rag/rag_services.cpp:buildRagServices
+    label: 装上 rag 组件（composition_root:1395）
+    kind: confirmed
+  - from: function:src/app/composition_root.cpp:compose
+    to: function:src/prompt/default_prompts.cpp:installDefaultPrompts
+    label: 缺就装提示词资产（composition_root:355）
+    kind: confirmed
+  - from: function:src/app/composition_root.cpp:compose
+    to: method:src/mcp/mcp_bridge.cpp:McpBridge::start
+    label: 造桥后 reg.startAll() 按名起 mcp_bridge
+    kind: manual
+  - from: function:src/app/lifecycle.cpp:runServer
+    to: method:src/net/tls_server.cpp:TlsServer::start
+    label: tls.start()（lifecycle:131）
+    kind: confirmed
+  # ===== 链路①：客户端 TLS/协议请求 → 解帧 → 分发 → 状态机 =====
+  - from: method:src/net/tls_server.cpp:TlsServer::start
+    to: method:src/net/tls_server.cpp:TlsServer::handleClient
+    label: runServer 接受连接后每连接一线程
+    kind: manual
+  - from: method:src/net/tls_server.cpp:TlsServer::handleClient
+    to: method:src/protocol/protocol.h:ProtocolParser::deserialize
+    label: frame_cb_ 帧回调 → 解帧
+    kind: manual
+  - from: function:src/app/lifecycle.cpp:runServer
+    to: method:src/protocol/protocol.h:ProtocolParser::deserialize
+    label: onFrame 先解帧（lifecycle:105）
+    kind: confirmed
+  - from: function:src/app/lifecycle.cpp:runServer
+    to: method:src/logic/logic_dispatcher.h:LogicDispatcher::dispatch
+    label: 解帧成功 → 分发（lifecycle:119）
+    kind: confirmed
+  - from: method:src/logic/logic_dispatcher.h:LogicDispatcher::dispatch
+    to: method:src/logic/ai_state_machine.cpp:AiStateMachine::handle
+    label: CMD=0x01 → AI 状态机
+    kind: confirmed
+  - from: method:src/logic/logic_dispatcher.h:LogicDispatcher::dispatch
+    to: method:src/auth/auth_verifier.cpp:AuthVerifier::verify
+    label: AUTH 分支 → AuthStateMachine::handle → verify
+    kind: manual
+  - from: method:src/logic/logic_dispatcher.h:LogicDispatcher::dispatch
+    to: method:src/logic/goals_state_machine.cpp:GoalsStateMachine::handleDailyFeedback
+    label: GOALS 分支 → handle → DAILY 出口回写
+    kind: manual
+  - from: method:src/logic/logic_dispatcher.h:LogicDispatcher::dispatch
+    to: method:src/device/device_manager_logic.cpp:DeviceManagerLogic::setDeviceInfo
+    label: DEVREG 分支 → DeviceRegisterStateMachine → 注册写入
+    kind: manual
+  - from: method:src/auth/auth_verifier.cpp:AuthVerifier::verify
+    to: method:src/auth/auth_verifier.cpp:AuthVerifier::hmacSha256Hex
+    label: rawToken=device:ts 算 HMAC 再比较
+    kind: confirmed
+  # ===== 链路②：AI 对话/生成 → 上下文 → 工具循环 → 调模型 =====
+  - from: method:src/logic/ai_state_machine.cpp:AiStateMachine::handle
+    to: method:src/logic/ai_state_machine.cpp:AiStateMachine::runGeneration
+    label: handleAndroidToCentral → 起生成线程
+    kind: manual
+  - from: method:src/logic/ai_state_machine.cpp:AiStateMachine::handle
+    to: method:src/device/device_controller.cpp:DeviceController::executeCtrlTags
+    label: 回复文本解控制标签并下发（ai_state_machine:378）
+    kind: confirmed
+  - from: method:src/logic/ai_state_machine.cpp:AiStateMachine::handle
+    to: function:src/prompt/prompt_source.cpp:runtimePromptText
+    label: promptFor → 取模板正文（ai_state_machine:186）
+    kind: manual
+  - from: method:src/logic/ai_state_machine.cpp:AiStateMachine::runGeneration
+    to: method:src/ai/ai_gateway.cpp:AiGateway::streamTraced
+    label: askStreamWithContext → askStream → streamTraced
+    kind: manual
+  - from: method:src/ai/ai_gateway.cpp:AiGateway::streamTraced
+    to: function:src/ai/context_budget.cpp:fitToolsForBudget
+    label: 按本场景工具集裁剪
+    kind: confirmed
+  - from: method:src/ai/ai_gateway.cpp:AiGateway::streamTraced
+    to: method:src/ai/tool_loop.cpp:AgentRuntime::run
+    label: 建 AgentRuntime 并 run
+    kind: confirmed
+  - from: method:src/ai/tool_loop.cpp:AgentRuntime::run
+    to: method:src/ai/context_budget.cpp:ContextAssembler::trimHistory
+    label: M3.5 历史预算裁剪
+    kind: confirmed
+  - from: method:src/ai/tool_loop.cpp:AgentRuntime::run
+    to: method:src/ai/openai_gateway.cpp:OpenAiGateway::chatStream
+    label: model_.chatStream 每轮一次
+    kind: confirmed
+  - from: method:src/ai/openai_gateway.cpp:OpenAiGateway::chatStream
+    to: function:src/ai/openai_sse.cpp:parseOpenAiSSELine
+    label: 逐行解析 SSE 事件
+    kind: confirmed
+  - from: method:src/ai/tool_loop.cpp:AgentRuntime::run
+    to: method:src/mcp/mcp_tool_port.cpp:McpToolPort::call
+    label: 聚合后的 tool_call → 工具端口
+    kind: confirmed
+  - from: method:src/mcp/mcp_tool_port.cpp:McpToolPort::call
+    to: method:src/mcp/mcp_registry.h:McpRegistry::call
+    label: 记账后转注册表
+    kind: confirmed
+  # ===== 链路③：MCP 工具调用 =====
+  - from: method:src/mcp/mcp_bridge.cpp:McpBridge::start
+    to: function:src/mcp/mcp_bridge.cpp:handleMcpPost
+    label: registerRoutes → POST /mcp
+    kind: confirmed
+  - from: function:src/mcp/mcp_bridge.cpp:handleMcpPost
+    to: method:src/mcp/mcp_registry.h:McpRegistry::call
+    label: handleJsonRpc 按 method 派发 tools/call
+    kind: manual
+  - from: method:src/mcp/mcp_registry.h:McpRegistry::call
+    to: function:src/mcp/mcp_daily_task_tools.cpp:handleFeedback
+    label: tools/call → daily_task_feedback handler
+    kind: manual
+  - from: function:src/mcp/mcp_daily_task_tools.cpp:handleFeedback
+    to: method:src/service/daily_task_engine.cpp:DailyTaskEngine::applyFeedback
+    label: 只走引擎出口
+    kind: confirmed
+  - from: method:src/logic/goals_state_machine.cpp:GoalsStateMachine::handleDailyFeedback
+    to: method:src/service/daily_task_engine.cpp:DailyTaskEngine::applyFeedback
+    label: daily_feedback_cb_ → 引擎出口
+    kind: manual
+  # ===== 链路④：每日任务生成与结算 =====
+  - from: method:src/service/daily_task_engine.cpp:DailyTaskEngine::tickOnce
+    to: method:src/service/daily_task_engine.cpp:DailyTaskEngine::generateInto
+    label: 逐格补缺（ensureFor）→ 生成一件
+    kind: manual
+  - from: method:src/service/daily_task_engine.cpp:DailyTaskEngine::generateInto
+    to: method:src/ai/ai_gateway.cpp:AiGateway::streamTraced
+    label: ask_ 回调 → askStreamInSession → streamTraced
+    kind: manual
+  - from: method:src/service/daily_task_engine.cpp:DailyTaskEngine::applyFeedback
+    to: method:src/service/daily_task.cpp:DailyTaskStore::setStatus
+    label: 先写状态
+    kind: confirmed
+  - from: method:src/service/daily_task.cpp:DailyTaskStore::setStatus
+    to: method:src/service/daily_task.cpp:DailyTaskStore::save
+    label: 改完立刻落盘
+    kind: confirmed
+  - from: method:src/service/daily_task.cpp:DailyTaskStore::save
+    to: function:src/util/state_file.cpp:atomicWriteJson
+    label: 整份任务表原子写
+    kind: confirmed
+  - from: method:src/service/daily_task_engine.cpp:DailyTaskEngine::applyFeedback
+    to: method:src/service/attribute_store.cpp:AttributeStore::recordOutcome
+    label: eval_hook_ → recordTaskOutcome → 更新 θ/SE
+    kind: manual
+  - from: method:src/service/task_scheduler.cpp:TaskScheduler::executeTask
+    to: method:src/ai/ai_gateway.cpp:AiGateway::streamTraced
+    label: gateway_->askStreamInSession → streamTraced
+    kind: manual
+  # ===== 检索 / 长期记忆出口 =====
+  - from: method:src/mcp/mcp_registry.h:McpRegistry::call
+    to: method:src/rag/retrieve/hybrid_retriever.cpp:HybridRetriever::search
+    label: rag_search handler → 检索
+    kind: manual
+  - from: method:src/mcp/mcp_registry.h:McpRegistry::call
+    to: method:src/rag/longterm_store.cpp:LongtermStore::write
+    label: longterm_write handler → 写库
+    kind: manual

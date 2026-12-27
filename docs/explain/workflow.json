@@ -1,0 +1,39 @@
+{
+  "anchor": "function:src/extension.ts:activate",
+  "steps": [
+    {
+      "id": "step:function:src/extension.ts:activate"
+    },
+    {
+      "id": "step:method:src/canvasPanel.ts:CanvasPanel::attachFromEditor"
+    },
+    {
+      "id": "step:function:src/cppTarget.ts:resolveFunctionAt",
+      "parent": "step:method:src/canvasPanel.ts:CanvasPanel::attachFromEditor"
+    },
+    {
+      "id": "step:function:src/lang/typescript.ts:resolveAt",
+      "parent": "step:method:src/canvasPanel.ts:CanvasPanel::attachFromEditor"
+    },
+    {
+      "id": "step:method:src/canvasPanel.ts:CanvasPanel::show",
+      "parent": "step:function:src/extension.ts:activate"
+    },
+    {
+      "id": "step:method:src/canvasPanel.ts:CanvasPanel::reload",
+      "parent": "step:method:src/canvasPanel.ts:CanvasPanel::show"
+    },
+    {
+      "id": "step:method:src/canvasPanel.ts:CanvasPanel::post",
+      "parent": "step:method:src/canvasPanel.ts:CanvasPanel::reload"
+    },
+    {
+      "id": "step:function:src/core/canvasModel.ts:buildCanvasModel",
+      "parent": "step:method:src/canvasPanel.ts:CanvasPanel::post"
+    },
+    {
+      "id": "step:function:media/canvas/bridge.js:onMessage",
+      "parent": "step:method:src/canvasPanel.ts:CanvasPanel::post"
+    }
+  ]
+}

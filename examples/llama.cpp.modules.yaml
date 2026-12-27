@@ -1,0 +1,61 @@
+# 模块标注格式 cfiwv-modules/1
+# W 层（模块方框）的唯一事实来源：模块是"标出来的"，不是从目录结构推出来的。
+# 目录只是 match 的一种写法；真正的语义在你写的 title / responsibility 里。
+# 检查器会用这里把每个函数节点归到模块；归不上的会报 W-NO-MODULE-MAP，而不是猜一个。
+
+schema: cfiwv-modules/1
+id: llama.cpp
+title: llama.cpp（板端推理栈示例）
+root: /path/to/llama.cpp
+
+# 未归属节点的处理：allow = 允许存在（图上灰显），forbid = 直接报错
+unassigned: allow
+
+modules:
+  - id: cli
+    title: 命令行工具
+    responsibility: 解析参数、加载模型、跑推理循环；只是 API 的消费者，不该有业务逻辑
+    files: ["tools/cli/**", "tools/completion/**"]
+    classes: []
+    symbols: [main]
+    evidence: "tools/cli/main.cpp"
+
+  - id: api
+    title: C API 与生命周期
+    responsibility: 对外暴露 llama_* 符号，做参数校验、错误码转换，隔离用户与内部 C++ 实现
+    files: ["src/llama.cpp", "include/llama.h"]
+    classes: []
+    symbols: []
+    evidence: "include/llama.h 的 LLAMA_API 声明"
+
+  - id: model
+    title: 模型加载
+    responsibility: 解析 GGUF、分配张量、把权重搬进 device；决定"内存凭什么分布"
+    files: ["src/llama-model-loader.cpp", "src/llama-model.cpp", "src/llama-arch.cpp"]
+    classes: [llama_model, llama_model_loader]
+    symbols: [llama_model_load_from_file]
+    evidence: "src/llama-model-loader.h"
+
+  - id: context
+    title: 推理上下文
+    responsibility: 管理 KV cache、batch 切分、构造计算图并决定何时提交给后端
+    files: ["src/llama-context.cpp", "src/llama-context.h", "src/llama-batch.cpp"]
+    classes: [llama_context]
+    symbols: [llama_decode]
+    evidence: "src/llama-context.h"
+
+  - id: backend
+    title: 后端调度
+    responsibility: 在 CPU/GPU/NPU 后端之间分配图和缓冲、决定谁来算、何时同步
+    files: ["ggml/src/ggml-backend.cpp", "ggml/src/ggml-backend-reg.cpp"]
+    classes: []
+    symbols: [ggml_backend_sched_graph_compute]
+    evidence: "ggml/include/ggml-backend.h"
+
+  - id: kernels
+    title: 算子实现
+    responsibility: 单算子在不同 ISA/线程数下的真实实现；性能问题的最终落点
+    files: ["ggml/src/ggml-cpu/**"]
+    classes: []
+    symbols: [ggml_graph_compute]
+    evidence: "ggml/src/ggml-cpu/ggml-cpu.c"

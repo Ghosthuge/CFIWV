@@ -1,0 +1,291 @@
+{
+  "name": "cpp-code-graph-cfiwv",
+  "displayName": "cpp-code-graph-CFIWV",
+  "description": "CFIWV canvas for code maps: explicit attach, L0-L2 layers, authored groups.yaml, architecture overview, scenes, design mode and AI workbench. Fork of cpp-code-graph (MIT); CFIWV additions under MIT-NC.",
+  "version": "0.9.5",
+  "publisher": "cpp-code-graph",
+  "license": "SEE LICENSE IN LICENSE",
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Visualization",
+    "Programming Languages",
+    "Other"
+  ],
+  "keywords": [
+    "c",
+    "c++",
+    "cpp",
+    "graph",
+    "call graph",
+    "visualization",
+    "architecture"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onLanguage:c",
+    "onLanguage:cpp",
+    "onLanguage:typescript",
+    "onLanguage:typescriptreact",
+    "onLanguage:javascript",
+    "onLanguage:javascriptreact",
+    "onLanguage:python"
+  ],
+  "scripts": {
+    "build": "tsc -p . --noEmit && node scripts/build-extension.js && node scripts/build-canvas.js && node scripts/build-cli.js && node scripts/emit-schemas.cjs",
+    "watch": "node scripts/watch.js",
+    "typecheck": "tsc -p .",
+    "test": "node test/run.js",
+    "package": "node scripts/package.js",
+    "build:cli": "node scripts/build-cli.js",
+    "cli": "node out/cli/cfiwv.js",
+    "static": "node tools/extract-calls.js . .cfiwv/static/callgraph.json",
+    "emit:schemas": "node scripts/emit-schemas.cjs",
+    "test:canvas": "node scripts/canvas-smoke.mjs",
+    "release": "node scripts/release.cjs"
+  },
+  "contributes": {
+    "yamlValidation": [
+      {
+        "fileMatch": [
+          ".cfiwv/groups.yaml",
+          ".cfiwv/groups.yml"
+        ],
+        "url": "./media/schemas/groups.json"
+      },
+      {
+        "fileMatch": [
+          ".cfiwv/maps/*.yaml",
+          ".cfiwv/maps/*.yml"
+        ],
+        "url": "./media/schemas/fragment.json"
+      },
+      {
+        "fileMatch": [
+          ".cfiwv/scenes.yaml",
+          ".cfiwv/scenes.yml"
+        ],
+        "url": "./media/schemas/scenes.json"
+      },
+      {
+        "fileMatch": [
+          ".cfiwv/views.yaml",
+          ".cfiwv/views.yml"
+        ],
+        "url": "./media/schemas/views.json"
+      },
+      {
+        "fileMatch": [
+          ".cfiwv/code-map.yaml",
+          ".cfiwv/code-map.yml"
+        ],
+        "url": "./media/schemas/code-map.json"
+      },
+      {
+        "fileMatch": [
+          ".cfiwv/aliases.yaml",
+          ".cfiwv/aliases.yml"
+        ],
+        "url": "./media/schemas/aliases.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "cfiwv.addNodeToDsh",
+        "title": "仅把节点或边的引用填入 DSH",
+        "category": "CFIWV"
+      },
+      {
+        "command": "cfiwv.cardFromSelection",
+        "title": "带当前选区向 AI 提问",
+        "category": "CFIWV",
+        "enablement": "activeWebviewPanelId == 'cfiwvCanvas'"
+      },
+      {
+        "command": "cfiwv.canvasOpen",
+        "title": "Open Canvas",
+        "category": "CFIWV",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "cfiwv.canvasSelectRoot",
+        "title": "选择 CFIWV 项目根目录",
+        "category": "CFIWV"
+      },
+      {
+        "command": "cfiwv.attach",
+        "title": "接入当前函数或文档片段",
+        "category": "CFIWV",
+        "icon": "$(add)"
+      },
+      {
+        "command": "cfiwv.captureKnowledge",
+        "title": "将选区或当前段落制成知识卡",
+        "category": "CFIWV"
+      },
+      {
+        "command": "cfiwv.attachSymbol",
+        "title": "接入画布（这个函数）",
+        "category": "CFIWV"
+      },
+      {
+        "command": "cfiwv.explainSearch",
+        "title": "解释一个现象…",
+        "category": "CFIWV"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "cfiwv.captureKnowledge",
+          "when": "resourceScheme == file || resourceScheme == vscode-remote",
+          "group": "navigation@91"
+        },
+        {
+          "command": "cfiwv.attach",
+          "when": "resourceScheme == file || resourceScheme == vscode-remote",
+          "group": "navigation@90"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "cfiwv.attach",
+          "when": "editorLangId == c || editorLangId == cpp || editorLangId == typescript || editorLangId == typescriptreact || editorLangId == javascript || editorLangId == javascriptreact || editorLangId == python",
+          "group": "navigation@89"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "cfiwv.attachSymbol",
+          "when": "false"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "cfiwv.attach",
+        "key": "ctrl+alt+j",
+        "mac": "cmd+alt+j",
+        "when": "editorTextFocus && (resourceScheme == file || resourceScheme == vscode-remote)"
+      },
+      {
+        "command": "cfiwv.attach",
+        "key": "ctrl+alt+a",
+        "mac": "cmd+alt+a",
+        "when": "editorLangId == c || editorLangId == cpp || editorLangId == typescript || editorLangId == typescriptreact || editorLangId == javascript || editorLangId == javascriptreact || editorLangId == python"
+      },
+      {
+        "command": "cfiwv.canvasOpen",
+        "key": "ctrl+alt+l",
+        "mac": "cmd+alt+l"
+      },
+      {
+        "command": "cfiwv.attach",
+        "key": "alt+space",
+        "mac": "alt+space",
+        "when": "editorLangId == c || editorLangId == cpp || editorLangId == typescript || editorLangId == typescriptreact || editorLangId == javascript || editorLangId == javascriptreact || editorLangId == python"
+      },
+      {
+        "command": "cfiwv.cardFromSelection",
+        "key": "ctrl+alt+u",
+        "mac": "cmd+alt+u",
+        "when": "activeWebviewPanelId == 'cfiwvCanvas'"
+      }
+    ],
+    "configuration": {
+      "title": "C/C++ Code Graph",
+      "properties": {
+        "cfiwv.codeLens": {
+          "type": "boolean",
+          "default": true,
+          "description": "在每个函数上方显示「⊕ 接入画布」(CFIWV: show an attach lens above every function)."
+        },
+        "cfiwv.exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "**/{node_modules,.git,out,build,build-*,bin,obj,dist,.cache,.cfiwv,.vscode}/**",
+            "**/{third_party,thirdparty,external,vendor,deps}/**"
+          ],
+          "description": "Documented default for the CFIWV fact table. The effective list is `exclude` in .cfiwv/config.yaml."
+        },
+        "cfiwv.include": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "**/*.{c,cc,cpp,cxx,c++,h,hh,hpp,hxx,h++,inl,ipp,tpp}"
+          ],
+          "description": "Documented default for the CFIWV fact table. The effective list is `include` in .cfiwv/config.yaml (read by the extension and the CLI); this setting only documents it."
+        },
+        "cfiwv.includeThirdParty": {
+          "type": "boolean",
+          "default": false,
+          "description": "Documented default for `includeThirdParty` in .cfiwv/config.yaml: keep third_party/vendor symbols in the fact table."
+        },
+        "cfiwv.maxFiles": {
+          "type": "number",
+          "default": 3000,
+          "description": "Documented default for `maxFiles` in .cfiwv/config.yaml (the effective value)."
+        },
+        "cfiwv.respectGitignore": {
+          "type": "boolean",
+          "default": true,
+          "description": "Documented default for `respectGitignore` in .cfiwv/config.yaml: honour .gitignore rules while scanning (build output, tmp/ and generated files never enter the fact table). `cfiwv index --no-gitignore` disables it for one run."
+        },
+        "cfiwv.playback.intervalSec": {
+          "type": "number",
+          "default": 3,
+          "minimum": 1,
+          "maximum": 60,
+          "description": "全局默认播放间隔（秒）。场景/步骤没写 interval 时用它；面板里的间隔输入框只影响本次会话。"
+        },
+        "cfiwv.playback.singleStep": {
+          "type": "boolean",
+          "default": false,
+          "description": "打开方案时默认单步模式（不自动前进）。"
+        },
+        "cfiwv.ai.contextLines": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 40,
+          "description": "复制节点提示词/上下文时附带多少行源码（0 = 不带；最多 40 行，路径相对化并脱敏）。该设置影响 VS Code 复制命令；MCP 服务器默认不带源码。"
+        },
+        "cfiwv.unassigned": {
+          "type": "string",
+          "enum": [
+            "forbid",
+            "allow"
+          ],
+          "default": "allow",
+          "description": "Documented default for `unassigned` in .cfiwv/config.yaml: whether files missing from modules.yaml are allowed. Default allow (draw them in the unassigned bucket); set forbid in CI to catch drift."
+        }
+      }
+    }
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "20.19.43",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/vscode": "1.95.0",
+    "@xyflow/react": "^12.12.1",
+    "esbuild": "0.28.2",
+    "html-to-image": "^1.11.13",
+    "js-yaml": "^4.3.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tree-sitter-c": "0.24.1",
+    "tree-sitter-cpp": "0.23.4",
+    "typescript": "7.0.2",
+    "web-tree-sitter": "0.27.1"
+  },
+  "bin": {
+    "cfiwv": "out/cli/cfiwv.js"
+  }
+}
