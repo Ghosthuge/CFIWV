@@ -6,6 +6,10 @@
   "publisher": "cpp-code-graph",
   "icon": "media/icon.png",
   "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ghosthuge/CFIWV.git"
+  },
   "engines": {
     "vscode": "^1.95.0"
   },
