@@ -508,8 +508,8 @@ export class CanvasPanel implements vscode.Disposable {
             root,
         }));
         void vscode.window.showQuickPick(items, {
-            title: '选择 CFIWV 项目',
-            placeHolder: '选择要打开的 .cfiwv/groups.yaml',
+            title: '切换 CFIWV 项目图',
+            placeHolder: '选择要切换的项目图（.cfiwv/groups.yaml）',
             matchOnDescription: true,
         }).then((item) => {
             if (!item) return;

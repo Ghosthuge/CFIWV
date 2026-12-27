@@ -20,6 +20,14 @@ export type RootResolution =
 
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'out', 'dist', 'media', '.cache', '.venv', 'build', 'target']);
 
+/** Test fixtures can contain valid maps for layout/parser tests, but they are not user projects. */
+function isTestFixtureDirectory(value: string): boolean {
+    const parts = path.resolve(value).split(path.sep).map((part) => part.toLowerCase());
+    return parts.some((part, index) =>
+        (part === 'test' || part === 'tests') && parts[index + 1] === 'fixtures'
+    );
+}
+
 function canonicalDirectory(value: string): string | undefined {
     try {
         const resolved = path.resolve(value);
@@ -81,6 +89,7 @@ export function findCfiwvRoots(workspaceFolders: readonly string[], maxDirs = 40
     while (queue.length > 0 && visited < maxDirs) {
         const current = queue.shift()!;
         visited += 1;
+        if (isTestFixtureDirectory(current)) continue;
         const found = candidate(current);
         if (found) {
             result.set(found.root, found);
@@ -91,7 +100,9 @@ export function findCfiwvRoots(workspaceFolders: readonly string[], maxDirs = 40
         try { entries = fs.readdirSync(current, { withFileTypes: true }); } catch { continue; }
         for (const entry of entries) {
             if (!entry.isDirectory() || SKIP_DIRS.has(entry.name)) continue;
-            queue.push(path.join(current, entry.name));
+            const child = path.join(current, entry.name);
+            if (isTestFixtureDirectory(child)) continue;
+            queue.push(child);
         }
     }
     return [...result.values()].sort((a, b) => a.root.localeCompare(b.root));

@@ -20,7 +20,9 @@ const make = (rel) => {
 try {
   const one = make('one');
   const two = make('two');
+  const fixture = make(path.join('test', 'fixtures', 'layout-map'));
   assert.strictEqual(isCfiwvRoot(one), true);
+  assert.strictEqual(isCfiwvRoot(fixture), true);
   assert.strictEqual(findNearestCfiwvRoot(path.join(one, 'src', 'deep')), fs.realpathSync(one));
   assert.deepStrictEqual(findCfiwvRoots([tmp]).map((x) => x.root).sort(), [fs.realpathSync(one), fs.realpathSync(two)].sort());
   assert.strictEqual(resolveCfiwvRoot({ activePath: path.join(one, 'src', 'deep'), workspaceFolders: [tmp] }).kind, 'nearest');

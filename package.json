@@ -115,7 +115,7 @@
       },
       {
         "command": "cfiwv.canvasSelectRoot",
-        "title": "选择 CFIWV 项目根目录",
+        "title": "切换 CFIWV 项目图",
         "category": "CFIWV"
       },
       {
