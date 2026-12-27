@@ -1,7 +1,7 @@
 {
   "name": "cpp-code-graph-cfiwv",
   "displayName": "CFIWV",
-  "description": "CFIWV canvas for code maps: explicit attach, L0-L2 layers, authored groups.yaml, architecture overview, scenes, design mode and AI workbench. Fork of cpp-code-graph (MIT); CFIWV additions under MIT-NC.",
+  "description": "CFIWV canvas for code maps: explicit attach, L0-L2 layers, authored groups.yaml, architecture overview, scenes, design mode and AI workbench. Fork of cpp-code-graph (MIT); CFIWV additions under MITNC-1.1.",
   "version": "0.9.5",
   "publisher": "cpp-code-graph",
   "icon": "media/icon.png",

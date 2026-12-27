@@ -13,6 +13,8 @@
 
 [离线交互原型](docs/prototypes/architecture.html) · [工作台](docs/workbench.md) · [画布](docs/canvas.md) · [使用手册](docs/usage.md) · [演进计划](docs/roadmap.md)
 
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](https://github.com/the-shop/mitnc/blob/v1.1/LICENSE)
+
 ## 介绍视频
 
 [![CFIWV 介绍视频](docs/assets/cfiwv-cover.png)](docs/media/CFIWV.mp4)
@@ -153,6 +155,6 @@ npm run package        # 生成 VSIX
 
 ## 许可
 
-本项目采用 **MIT Non-Commercial License（MIT-NC，亦称 MITNC）**：在 MIT 许可（保留版权与许可声明）的基础上，仅允许**非商业用途**；商业使用需另行取得版权持有者书面许可。完整条款见 [LICENSE](LICENSE)。
+CFIWV 新增部分采用 **[MIT + No Capture License 1.1（MITNC-1.1）](https://github.com/the-shop/mitnc)**，这是 source-available 许可（不是 OSI 开源许可）。MITNC-1.1 的 "NC" 是 **No Capture**，不是 Non-Commercial：非排除方可以商业使用，条款按行为排除满足 §2 条件的 AI 实验室。完整条款见 [LICENSE](LICENSE)。
 
-其中源自 [kx1100/Dubhacks-26](https://github.com/kx1100/Dubhacks-26) 中 `cpp-code-graph` 的部分继续适用其原始 MIT 许可；MIT-NC 不限制这些上游部分在 MIT 下已授予的权利。CFIWV 新增的画布、分层、场景、协作台、无头 CLI 与 agent skills 适用 MIT-NC。
+其中源自 [kx1100/Dubhacks-26](https://github.com/kx1100/Dubhacks-26) 中 `cpp-code-graph` 的部分继续适用其原始 MIT 许可；版权和许可声明保留在 LICENSE 的 Upstream MIT notice 中，MITNC-1.1 不限制这些上游部分在 MIT 下已授予的权利。
