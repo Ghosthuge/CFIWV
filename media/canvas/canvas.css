@@ -2267,6 +2267,16 @@ body.cf-dock-dragging * { cursor: row-resize !important; }
     padding: 0 6px;
     flex: 0 0 auto;
 }
+.cf-view-select {
+    min-width: 190px;
+    max-width: 320px;
+    padding: 2px 5px;
+    color: #dbe7f5;
+    background: #1b2738;
+    border: 1px solid #2b3648;
+    border-radius: 4px;
+    font-size: 11px;
+}
 .cf-view-head-gap { flex: 1 1 auto; }
 .cf-view-head .cf-btn { flex: 0 0 auto; }
 .cf-view-tabs {

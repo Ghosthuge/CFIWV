@@ -1856,6 +1856,20 @@ export default function App() {
         setViewText(null);
     }, []);
 
+    const openAuthoredView = useCallback((viewId) => {
+        if (!viewId) {
+            setViewText(null);
+            setSceneViewOpen(Boolean(scenePlayer));
+            return;
+        }
+        send({
+            type: 'renderView',
+            sceneId: scenePlayer?.sceneId || '',
+            stepIndex: scenePlayer?.index || 0,
+            viewId,
+        });
+    }, [scenePlayer]);
+
     // While the scene overview is open it is the dock's picture; otherwise the dock shows
     // whatever picture the host pushed (an authored view / 本帧生成图).
     const dockView = sceneViewOpen && sceneOverview ? sceneOverview : viewText;
@@ -2222,6 +2236,7 @@ export default function App() {
             {dockView ? (
                 <ViewDock
                     view={dockView}
+                    authoredViews={model?.views || []}
                     data={model?.workbench} selected={selection.nodeIds}
                     kinds={viewKindsFor(viewLevel)}
                     level={viewLevel}
@@ -2229,6 +2244,7 @@ export default function App() {
                     current={sceneViewOpen ? scenePlayer?.index : null}
                     onStep={sceneViewOpen ? seekStep : null}
                     onClose={closeView}
+                    onOpenAuthoredView={openAuthoredView}
                     onKind={(kind) => {
                         // The overview is local: switching the dressing only re-lays the
                         // same node set out locally, it never asks the host for a picture.

@@ -28,10 +28,12 @@ const KIND_LABEL = {
 
 export default function ViewDock({
     view,
+    authoredViews,
     kinds,
     level,
     focus,
     onClose,
+    onOpenAuthoredView,
     onKind,
     onOpenNode,
     onNodeFocus,
@@ -236,6 +238,23 @@ export default function ViewDock({
                 <span className="cf-view-title" title={view.title}>{view.title}</span>
                 {shownLevel != null ? <span className="cf-view-level">L{shownLevel}</span> : null}
                 <span className="cf-view-kind-badge">{KIND_LABEL[shownKind] || shownKind}</span>
+                {Array.isArray(authoredViews) && authoredViews.length > 0 && onOpenAuthoredView ? (
+                    <select
+                        className="cf-view-select"
+                        aria-label="选择已保存图"
+                        value={view.viewId || ''}
+                        onChange={(event) => {
+                            onOpenAuthoredView(event.target.value);
+                        }}
+                    >
+                        <option value="">当前场景图</option>
+                        {authoredViews.map((item) => (
+                            <option key={item.id} value={item.id}>
+                                {item.title} · L{item.level} · {item.role === 'architecture' ? '架构' : '视图'}
+                            </option>
+                        ))}
+                    </select>
+                ) : null}
                 <span className="cf-view-head-gap" />
                 {available.map((kind) => (
                     <button
