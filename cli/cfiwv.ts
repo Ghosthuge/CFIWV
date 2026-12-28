@@ -89,7 +89,8 @@ import type { PlayScene } from '../src/core/playback';
 import { isViewKind, projectStep, renderMermaid } from '../src/core/viewProject';
 import { checkSkills, installSkills, listSkills, skillRoots, skillsDir } from '../src/core/skills';
 import { buildLiftIndex } from '../src/core/lift';
-import { loadArchitectures, validateArchitectures } from '../src/core/architectures';
+import { loadArchitectures, validateArchitectures, mergeArchitectureDelta, writeArchitectures } from '../src/core/architectures';
+import { createAiSession, loadAiSession, updateAiSession, validateAiSession, writeAiSession, type AiSessionStep, type AiSessionArtifact } from '../src/core/aiSession';
 import { runCanvasCheck, computeDrift } from '../src/core/canvasCheck';
 import type { DriftResult } from '../src/core/git';
 import { projectIR } from '../src/core/project';
@@ -255,6 +256,8 @@ Usage:
   cfiwv codemap scaffold [--root DIR] [--write] [--lang cpp|ts|js|py] [--json]
                 create the directories/stub files the code map asks for (dry run)
   cfiwv architecture check|list [--root DIR] [--json]
+  cfiwv architecture expand --delta FILE [--root DIR] [--write] [--json]
+  cfiwv ai session start|show|update|pause|complete [--root DIR] [--write] [--json]
   cfiwv arch doc      [--root DIR] [--out docs/arch] [--check] [--json]
                 generate docs/arch from groups.yaml + code-map.yaml
   cfiwv arch scaffold  same as codemap scaffold
@@ -461,7 +464,17 @@ function projectRoot(args: ParsedArgs): string {
         );
     }
     if (explicit && resolution.kind !== 'explicit') {
-        fail(`root 不是包含 .cfiwv/groups.yaml 的项目：${path.resolve(explicit)}`);
+        // Keep an explicitly selected existing directory usable for commands that
+        // report a missing map themselves, such as `map drift`. Root discovery is
+        // still strict when no --root was supplied, so this does not reintroduce
+        // writes into an arbitrary workspace.
+        const requested = path.resolve(explicit);
+        try {
+            if (fs.statSync(requested).isDirectory()) return requested;
+        } catch {
+            // Fall through to the consistent missing-root diagnostic below.
+        }
+        fail(`root 不存在或不是目录：${requested}`);
     }
     // A project without a map is still a valid input to index/design commands. Keep the
     // historical cwd fallback when discovery found no map.
@@ -3501,7 +3514,90 @@ function cmdCodeMap(root: string, args: ParsedArgs): number {
     return report.ok ? 0 : 1;
 }
 
+function cmdAi(root: string, args: ParsedArgs): number {
+    if (args.sub !== 'session') {
+        process.stderr.write('usage: cfiwv ai session start|show|update|pause|complete [--root DIR] [--write] [--json]\n');
+        return 2;
+    }
+    const action = args.rest[0] || 'show';
+    if (!['start', 'show', 'update', 'pause', 'complete'].includes(action)) {
+        process.stderr.write('usage: cfiwv ai session start|show|update|pause|complete [--root DIR] [--write] [--json]\n');
+        return 2;
+    }
+    if (action === 'start') {
+        const goal = flag(args, 'goal');
+        if (!goal || !goal.trim()) fail('ai session start 需要 --goal TEXT');
+        const session = createAiSession(goal, flag(args, 'scope'));
+        if (has(args, 'write')) writeAiSession(root, session);
+        log(JSON.stringify({ session, written: has(args, 'write') }, null, 2));
+        return 0;
+    }
+    const loaded = loadAiSession(root);
+    if (loaded.issues.length > 0) {
+        if (has(args, 'json')) log(JSON.stringify({ session: null, issues: loaded.issues }, null, 2));
+        else process.stderr.write(loaded.issues.join('\n') + '\n');
+        return 1;
+    }
+    if (!loaded.session) {
+        if (has(args, 'json')) log(JSON.stringify({ session: null, issues: loaded.issues }, null, 2));
+        else log('no active AI session');
+        return 0;
+    }
+    if (action === 'show') {
+        log(JSON.stringify(loaded.session, null, 2));
+        return 0;
+    }
+    if (!has(args, 'write')) {
+        process.stderr.write('ai session update 默认只预览，写入需要 --write\n');
+        return 2;
+    }
+    const status = action === 'pause' ? 'paused' : action === 'complete' ? 'completed' : flag(args, 'status');
+    const stepId = flag(args, 'step-id');
+    const stepTitle = flag(args, 'step-title');
+    const stepStatus = flag(args, 'step-status') as AiSessionStep['status'] | undefined;
+    const step = stepId ? { id: stepId, title: stepTitle || stepId, status: stepStatus || 'in_progress', ...(flag(args, 'step-note') ? { note: flag(args, 'step-note') } : {}), ...(allFlags(args, 'ref') ? { refs: allFlags(args, 'ref') } : {}) } as AiSessionStep : undefined;
+    const artifactPath = flag(args, 'artifact');
+    const artifact = artifactPath ? { path: artifactPath, kind: (flag(args, 'artifact-kind') || 'draft') as AiSessionArtifact['kind'], ...(flag(args, 'artifact-status') ? { status: flag(args, 'artifact-status') as AiSessionArtifact['status'] } : {}) } : undefined;
+    if (!status && !step && !artifact && !flag(args, 'message')) fail('ai session update 需要 --status、--step-id、--artifact 或 --message');
+    const next = updateAiSession(loaded.session, { ...(status ? { status: status as 'active' | 'paused' | 'completed' | 'abandoned' } : {}), ...(step ? { step } : {}), ...(artifact ? { artifact } : {}), ...(flag(args, 'message') ? { lastMessage: flag(args, 'message') } : {}) });
+    const report = validateAiSession(next);
+    if (!report.session) {
+        process.stderr.write(report.issues.join('\n') + '\n');
+        return 1;
+    }
+    writeAiSession(root, report.session);
+    log(JSON.stringify({ session: report.session, written: true }, null, 2));
+    return 0;
+}
+
 function cmdArchitecture(root: string, args: ParsedArgs): number {
+    if (args.sub === 'expand') {
+        const deltaFile = flag(args, 'delta');
+        if (!deltaFile) fail('architecture expand 需要 --delta FILE');
+        const file = path.resolve(root, expandHomeDir(deltaFile));
+        if (!fs.existsSync(file)) fail('delta file does not exist: ' + file);
+        let raw: unknown;
+        try { raw = yaml.load(fs.readFileSync(file, 'utf8')); } catch (error) { fail('delta YAML 解析失败: ' + (error as Error).message); }
+        const loaded = loadArchitectures(root);
+        if (loaded.error) fail('现有 architectures.yaml 无法读取: ' + loaded.error.detail);
+        const baseReport = loaded.doc === undefined ? { doc: undefined, issues: [] } : validateArchitectures(loaded.doc);
+        if (baseReport.issues.some(item => item.severity === 'error')) {
+            if (has(args, 'json')) log(JSON.stringify({ ok: false, changed: false, issues: baseReport.issues }, null, 2));
+            else for (const item of baseReport.issues) log(item.severity.toUpperCase() + ' ' + item.code + ' ' + item.detail);
+            return 1;
+        }
+        const base = baseReport.doc;
+        const report = mergeArchitectureDelta(base, raw);
+        const ok = !report.issues.some(item => item.severity === 'error');
+        const written = Boolean(report.doc && has(args, 'write') && ok);
+        if (written) writeArchitectures(root, report.doc!);
+        if (has(args, 'json')) log(JSON.stringify({ ok, changed: report.changed, written, issues: report.issues, doc: report.doc }, null, 2));
+        else {
+            for (const item of report.issues) log(item.severity.toUpperCase() + ' ' + item.code + ' ' + item.detail);
+            if (report.doc) log('delta: +' + (report.doc.objects.length - (base?.objects.length || 0)) + ' object(s) · +' + (report.doc.memberships.length - (base?.memberships.length || 0)) + ' membership(s)' + (written ? ' · written' : ''));
+        }
+        return ok ? 0 : 1;
+    }
     if (args.sub !== 'check' && args.sub !== 'list') {
         process.stderr.write('usage: cfiwv architecture check|list [--root DIR] [--json]\n');
         return 2;
@@ -4235,6 +4331,8 @@ async function main(): Promise<number> {
             return cmdArch(projectRoot(args), args);
         case 'architecture':
             return cmdArchitecture(projectRoot(args), args);
+        case 'ai':
+            return cmdAi(projectRoot(args), args);
         case 'scene':
             return cmdScene(projectRoot(args), args);
         case 'view':

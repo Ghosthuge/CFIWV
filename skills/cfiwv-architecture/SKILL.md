@@ -21,6 +21,8 @@ description: 从已有项目的文档和代码建立或核对 CFIWV 分层架构
 - **新项目**　先看根 README 的目录、项目用途、架构章节和它链接的原生架构图。优先复用项目的边界、名称和依赖方向。只追相关 ADR、构建清单、入口、注册表或协议。没有 README 或内容不足时从构建目标与入口反查。不要把由本地图生成的文档当成独立证据。
 - **文档和实现有差异**　分别标出设计意图、当前实现和待确认项。核对真实定义以及调用、注册或数据交接点。目录同名、导入、注释和文本命中只能提供线索。原图有运行时边界、状态、数据流或部署拓扑时，保留原图作为参照，说明此次能映射的部分。
 - **增量原则**　先定位再读小段上下文。同一轮复用文件、符号、归属和边的证据，变更后只重读受影响部分。已有核对基线时可用 `map drift` 缩小范围。不要为单次提问重建索引、复制整份回执、创建方案或重新生成文档。
+- **架构增量**　先运行 `cfiwv architecture check --root <target> --json` 读取已有范围。需要补充时只写一个临时的 `cfiwv-architecture-delta/1` 文件，包含本轮 `scope` 和 `add`。先运行 `cfiwv architecture expand --delta <file> --root <target> --json` 做干运行，确认结果后才加 `--write`。不得用整份新文件覆盖 `architectures.yaml`，不得复用已有 id 表示修改，也不得删除已有对象。已有代码节点优先复用 membership，关系两端必须是已存在或本轮新增的抽象对象。
+- **AI 进度**　每次开始一个持续任务时，用 `cfiwv ai session start --goal ... --scope ... --write` 建立本地会话。步骤、草稿、增量提案和证据路径用 `ai session update` 逐步记录，阶段性停下用 `ai session pause`。恢复前先 `ai session show --json`，从未完成步骤和 artifacts 继续，不要重新生成已确认的范围。会话文件在 `.cfiwv/local/ai-session.json`，属于本地进度，不是事实图。
 
 `<target>` 是项目根，`<code>` 是记录的相对源码路径所基于的目录，通常相同。使用已装 CLI 或仓库的 `node <plugin>/out/cli/cfiwv.js`。首次用局部导出时确认 `cfiwv map --help` 列有 `--compact`。旧版改查 `map group get` 和 `map symbol get`，避免旧 CLI 忽略参数后返回整图。安装或语言能力不清时再查[共享速查](../shared/00-运行环境与命令速查.md)。
 

@@ -1,6 +1,8 @@
 import React from 'react';
 import { ReferencePicker, SharedImpact } from './library.jsx';
 
+export { SharedImpact } from './library.jsx';
+
 export const names = {
     module: '新增模块',
     component: '细化构件',

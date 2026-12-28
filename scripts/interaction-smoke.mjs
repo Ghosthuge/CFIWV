@@ -1768,7 +1768,7 @@ try {
         await clickText('.wk-library button', '编辑知识卡');
         await waitFor('shared impact', "!!document.querySelector('.wk-impact')", 3000);
         check('修改前显示现有引用影响', await evaluate("document.querySelector('.wk-impact').innerText.includes('复核')"));
-        await clickText('.cf-work button', '拒绝');
+        await clickText('.cf-work button', '放弃');
         await clickText('.cf-work button', '知识库');
         await clickText('.wk-library button', 'three →');
         await clickText('.cf-work button', '引用它补卡');
@@ -1789,10 +1789,13 @@ try {
         check('对话界面不暴露设计和提案页', await evaluate("!document.querySelector('.cf-work header').innerText.includes('做设计') && !document.querySelector('.cf-work header').innerText.includes('审提案')"));
         await pressEscape();
         await waitFor('workbench closed', "!document.querySelector('dialog[open]')", 3000);
+        const acceptsBeforeSelectionDraft = (await messages('acceptProposal')).length;
         await evaluate("window.postMessage({type:'knowledgeSelection',cards:[{title:'引文',reasoning:'3.14159',source:'notes.md:2-2'}]}, '*')");
         await waitFor('selection draft', "!!document.querySelector('.cf-work[open] .wk-box')", 3000);
         check('选区仅生成草稿并带来源', await evaluate("Array.from(document.querySelectorAll('.wk-round .wk-box')).some(t => t.innerText.includes('notes.md:2-2'))") &&
-            (await messages('acceptProposal')).length === 1);
+            (await messages('acceptProposal')).length === acceptsBeforeSelectionDraft);
+        await clickText('.wk-card-pane button', '放弃');
+        await waitFor('selection draft closed', "!document.querySelector('.wk-card-pane')", 3000);
         await clickText('.cf-work header button', '知识库');
         await clickCss('.wk-index button');
         await clickText('.cf-work button','查看推导');

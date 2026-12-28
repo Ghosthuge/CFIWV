@@ -1,15 +1,16 @@
 import React from 'react';
 import { checkStep } from '../../src/core/increment';
 import { referenceIndex, knowledgeKinds } from '../../src/core/knowledgeGraph';
-import { ReviewRow, labels, names } from './review.jsx';
+import { ReviewRow, SharedImpact, labels, names } from './review.jsx';
 
 export const newReplyId = () => 'step-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
 
 // Keep the proposed values visible without putting the reader in an editor.
-function Summary({ action, objects }) {
+function Summary({ action, objects, data }) {
     return <section className="wk-box wk-stack">
         <small title={action.id}>{action.op === 'concept' ? '新增知识卡 · '+(knowledgeKinds[action.kind] || '概念') : names[action.op]}</small>
         {action.title && <h3>{action.title}</h3>}
+        {action.op === 'reviseConcept' && <SharedImpact data={data} action={action} />}
         {Object.entries(action).map(([key,value]) => {
             if (['op','title','x','y','width','height'].includes(key) || (action.op === 'concept' && ['id','kind'].includes(key)) || value === '' || value == null) return null;
             if (key === 'steps' && Array.isArray(value)) return <ol key={key}>
@@ -67,7 +68,7 @@ export default function StepEditor({ step, setStep, data, options, busy, cancel,
                 </details>
             </fieldset> : actions.map((action,i) => editing ?
                 <ReviewRow key={i} {...{data,options,action}} change={next => edit(next,i)} /> :
-                <Summary key={i} action={action} objects={objects} />)}
+                <Summary key={i} action={action} objects={objects} data={data} />)}
             {stale && <div className="wk-warning">地图已变化，请重新核对。
                 <button disabled={busy || !!invalid} onClick={() => update({revision:data.revision})}>已核对</button>
             </div>}
