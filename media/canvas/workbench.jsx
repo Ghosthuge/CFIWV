@@ -382,7 +382,7 @@ function Design({ data, moduleId, setModule, stage, navigate, ask, stub, setStub
     );
 }
 
-export default function Workbench({ data, views, request, close, scenes, history, play, cardRequest, selection, edges, sceneFocus, setStatus, keepVisible }) {
+export default function Workbench({ data, views, architectureObjects, architectureMemberships, architectureRelations, request, close, scenes, history, play, cardRequest, selection, edges, sceneFocus, setStatus, keepVisible }) {
     const dialog = useRef(null);
     const [tab, setTab] = useState('map');
     const [sym, setSym] = useState('');
@@ -681,7 +681,7 @@ export default function Workbench({ data, views, request, close, scenes, history
                         {error || data.issues.errors.join('、')}
                     </div>
                 )}
-                {tab === 'map' && <Blueprint {...{ data, views, scenes, stage, navigate, selected, openLibrary, ask, local, setLocal, addCard, cardFocus }}
+                {tab === 'map' && <Blueprint {...{ data, views, scenes, stage, navigate, selected, openLibrary, ask, local, setLocal, addCard, cardFocus, architectureObjects, architectureMemberships, architectureRelations }}
                     select={id => { if (local && selected !== id) remember(); select(id); }} />}
                 {tab === 'library' && <Library {...{ data, stage, target, navigate, addCard, ask, cardFocus }}
                     focus={id => { if (id && id !== target) remember(); focus(id); }}

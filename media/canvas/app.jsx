@@ -162,12 +162,15 @@ export default function App() {
     const detail = useStore(detailAt);
 
     const [model, setModel] = useState(null);
-    const [activeScope, setActiveScope] = useState('');
+    const [activeScope, setActiveScope] = useState(() => readViewState().architectureScope || '');
     const availableScopes = model?.architectures || [];
     useEffect(() => {
         if (!availableScopes.length) { setActiveScope(''); return; }
         setActiveScope(current => availableScopes.some(item => item.id === current) ? current : availableScopes[0].id);
     }, [model?.architectures]);
+    useEffect(() => {
+        if (activeScope) writeViewState({ ...readViewState(), architectureScope: activeScope });
+    }, [activeScope]);
     const scopedViews = (model?.views || []).filter(view => !view.scope || !activeScope || view.scope === activeScope);
     const [work, setWork] = useState(null);
     const [cardRequest, requestCard] = useState(null);
@@ -2153,7 +2156,7 @@ export default function App() {
                     ) : null}
                 </div>
                 )}
-                {model?.workbench && <Workbench data={model.workbench} views={scopedViews} request={work} close={() => setWork(null)}
+                {model?.workbench && <Workbench data={model.workbench} views={scopedViews} architectureObjects={(model.architectureObjects || []).filter(item => !activeScope || item.scope === activeScope)} architectureMemberships={model.architectureMemberships || []} architectureRelations={model.architectureRelations || []} request={work} close={() => setWork(null)}
                     {...{cardRequest, selection, edges:model.edges, setStatus, keepVisible, sceneFocus}}
                     scenes={sceneList} history={history} play={id => beginScene(id, undefined, scenePlayer?.preview)} />}
                 <div className="cf-right" data-closed={rightClosed}>

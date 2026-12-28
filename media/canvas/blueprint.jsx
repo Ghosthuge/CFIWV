@@ -13,7 +13,7 @@ function point(a, b) {
 }
 
 // Standalone concept positions never change the code canvas or group membership.
-export default function Blueprint({ data, views, scenes, stage, navigate, selected, select, openLibrary, ask, local, setLocal, addCard, cardFocus }) {
+export default function Blueprint({ data, views, scenes, stage, navigate, selected, select, openLibrary, ask, local, setLocal, addCard, cardFocus, architectureObjects = [], architectureMemberships = [], architectureRelations = [] }) {
     const [framework, setFramework] = useState(() => !data.concepts.some(c => 'concept:' + c.id === selected));
     const [drag, setDrag] = useState(null);
     const [zoom, setZoom] = useState(null);
@@ -114,7 +114,7 @@ export default function Blueprint({ data, views, scenes, stage, navigate, select
         origin.current = null;
         setDrag(null);
     }
-    if (tiers) return <Architecture {...{ data, views, scenes, selected, select, navigate, ask, cardFocus }}
+    if (tiers) return <Architecture {...{ data, views, scenes, selected, select, navigate, ask, cardFocus, abstractObjects: architectureObjects, abstractMemberships: architectureMemberships, abstractRelations: architectureRelations }}
         local={id => { select(id); setLocal(true); }}
         cards={(data.concepts.length > 0 || data.links.length > 0) &&
             <button onClick={() => setFramework(false)}>知识卡与引用</button>} />;

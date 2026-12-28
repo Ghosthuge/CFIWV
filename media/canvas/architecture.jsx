@@ -176,7 +176,58 @@ function Components({ index, unit, current, choose, navigate }) {
     );
 }
 
-export default function Architecture({ data, views, scenes, selected, select, navigate, local, ask, cardFocus, cards }) {
+function AbstractObjects({ objects, memberships, relations, navigate }) {
+    const [activeId, setActiveId] = useState(objects[0]?.id || '');
+    useEffect(() => {
+        if (!objects.some(item => item.id === activeId)) setActiveId(objects[0]?.id || '');
+    }, [objects, activeId]);
+    if (!objects.length) return null;
+    const active = objects.find(item => item.id === activeId) || objects[0];
+    const members = memberships.filter(item => item.object === active.id);
+    const related = relations.filter(item => item.from === active.id || item.to === active.id);
+    const names = new Map(objects.map(item => [item.id, item.title]));
+    return (
+        <section className="wk-box wk-stack cf-abstract-objects" aria-label="抽象对象">
+            <div className="wk-row">
+                <b>抽象对象</b>
+                <small>{objects.length} 个 · 可跨对象复用节点</small>
+            </div>
+            <div className="wk-row">
+                {objects.map(item => (
+                    <button key={item.id} aria-pressed={item.id === active.id} onClick={() => setActiveId(item.id)}>
+                        {item.title}
+                    </button>
+                ))}
+            </div>
+            <div className="wk-row">
+                <small>{active.kind} · {active.id}</small>
+                {active.status && <span className="wk-badge">{active.status}</span>}
+            </div>
+            {active.description && <p>{active.description}</p>}
+            <div className="wk-stack">
+                <small>映射节点 · {members.length}</small>
+                {members.length ? members.map((item, index) => (
+                    <button key={item.object + ':' + item.ref + ':' + index} onClick={() => navigate(item.ref)}>
+                        {item.ref}{item.role ? ' · ' + item.role : ''} ↗
+                    </button>
+                )) : <small>尚未映射代码节点</small>}
+            </div>
+            {related.length > 0 && (
+                <div className="wk-stack">
+                    <small>抽象关系</small>
+                    {related.map((item, index) => {
+                        const other = item.from === active.id ? item.to : item.from;
+                        return <button key={item.from + ':' + item.to + ':' + index} onClick={() => setActiveId(other)}>
+                            {names.get(item.from) || item.from} → {names.get(item.to) || item.to} · {item.label || item.kind}
+                        </button>;
+                    })}
+                </div>
+            )}
+        </section>
+    );
+}
+
+export default function Architecture({ data, views, scenes, selected, select, navigate, local, ask, cardFocus, cards, abstractObjects = [], abstractMemberships = [], abstractRelations = [] }) {
     const index = useMemo(() => architectureIndex(data), [data]);
     // The top overview is always the canonical architecture. A task-specific
     // framework projection may exist beside it, but it must never replace the
@@ -313,6 +364,7 @@ export default function Architecture({ data, views, scenes, selected, select, na
                 )}
             </div>
             <p>{view?.note || data.framework.summary}</p>
+            <AbstractObjects objects={abstractObjects} memberships={abstractMemberships} relations={abstractRelations} navigate={navigate} />
             <Diagram
                 {...{ index, active, pair, highlight, pick, open, position }}
                 bands={data.framework.bands}
