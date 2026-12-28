@@ -1,0 +1,11 @@
+schema: cfiwv-architectures/1
+# Scopes are semantic contexts. Objects and memberships may be added incrementally.
+scopes:
+  - id: cfiwv
+    title: CFIWV 项目
+    kind: system
+    status: partial
+    description: 当前仓库的代码地图与人机协作工作台
+objects: []
+memberships: []
+relations: []

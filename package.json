@@ -75,6 +75,13 @@
       },
       {
         "fileMatch": [
+          ".cfiwv/architectures.yaml",
+          ".cfiwv/architectures.yml"
+        ],
+        "url": "./media/schemas/architectures.json"
+      },
+      {
+        "fileMatch": [
           ".cfiwv/views.yaml",
           ".cfiwv/views.yml"
         ],

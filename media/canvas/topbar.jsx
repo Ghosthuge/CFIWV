@@ -18,7 +18,7 @@ export function GraphNav({ current, change }) {
     </nav>;
 }
 
-export default function TopBar({ onWork, model, selection, status, search, onLevel, onCrumb, onNewNode, onAutoLayout, focusOn, onToggleFocus, flowing, onToggleFlow, history, onUndo, onRedo, onExportDrawio, l2Compact, onToggleL2Compact, authoredViews, activeViewId, onOpenAuthoredView }) {
+export default function TopBar({ onWork, model, architectures, activeScope, onScope, selection, status, search, onLevel, onCrumb, onNewNode, onAutoLayout, focusOn, onToggleFocus, flowing, onToggleFlow, history, onUndo, onRedo, onExportDrawio, l2Compact, onToggleL2Compact, authoredViews, activeViewId, onOpenAuthoredView }) {
     const level = model ? model.level : 0;
     // The level tabs already name the layer. Only show the path inside a group.
     const crumbs = model?.parentGroupId ? (model.crumbs || []).filter(c => c.groupId && c.level > level) : [];
@@ -29,6 +29,15 @@ export default function TopBar({ onWork, model, selection, status, search, onLev
     return (
         <header className="cf-topbar">
             {onWork && <GraphNav current="canvas" change={id => id !== 'canvas' && onWork(id)} />}
+            {Array.isArray(architectures) && architectures.length > 0 && onScope ? (
+                <label className="cf-authored-view-picker" title="切换架构范围，范围决定可见的架构图与任务视图">
+                    <span>范围</span>
+                    <select aria-label="切换架构范围" value={activeScope || ''} onChange={event => onScope(event.target.value)}>
+                        {architectures.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+                    </select>
+                </label>
+            ) : null}
+
             {!!crumbs.length && <nav className="cf-crumbs" aria-label="层级位置">
                 <button type="button" className="cf-crumb" title="返回上层并定位当前分组"
                     aria-label="返回上层" onClick={() => onLevel(level + 1)}>↑</button>
@@ -110,8 +119,8 @@ export default function TopBar({ onWork, model, selection, status, search, onLev
                 >
                     ↷
                 </button>
-                <button type="button" className="cf-btn cf-btn-primary" onClick={onNewNode} title="接入一个新函数节点">
-                    ⊕ 接入函数
+                <button type="button" className="cf-btn cf-btn-primary" onClick={onNewNode} title="只输入 ID 添加一个节点，属性可以后补">
+                    ⊕ 添加节点
                 </button>
                 <button
                     type="button"

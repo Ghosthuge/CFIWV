@@ -33,7 +33,8 @@ description: 从已有项目的文档和代码建立或核对 CFIWV 分层架构
 5. **写入**　已有图只改目标范围。小改动用 CLI 预演，核对后按用户授权写入。新增符号可用下方复合命令，已有符号用 `map symbol set` 和 `map group add-member`。批量新增按模块一次编辑所属 YAML，保留无关内容与注释。C/C++ 已有静态索引时可用 `map scaffold --path <目录> --max-nodes <上限>` 看候选，先核对再挑选，禁止直接批量接入未分组候选。
 
 ```bash
-cfiwv map node add <sym> --group <L1-id> --file <相对路径> --line <定义行> --note "<职责和失败行为>" --root <target>
+cfiwv map node add <id> --root <target> --write
+# 需要一次性绑定构件或补证据时，再追加 --group/--file/--line/--note
 ```
 
 上述命令默认预演，确认内容后加 `--write`。分片使用 `--fragment maps/<文件>.yaml`。写入成功只说明完成修改，仍需验收。

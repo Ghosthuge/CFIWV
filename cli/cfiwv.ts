@@ -89,6 +89,7 @@ import type { PlayScene } from '../src/core/playback';
 import { isViewKind, projectStep, renderMermaid } from '../src/core/viewProject';
 import { checkSkills, installSkills, listSkills, skillRoots, skillsDir } from '../src/core/skills';
 import { buildLiftIndex } from '../src/core/lift';
+import { loadArchitectures, validateArchitectures } from '../src/core/architectures';
 import { runCanvasCheck, computeDrift } from '../src/core/canvasCheck';
 import type { DriftResult } from '../src/core/git';
 import { projectIR } from '../src/core/project';
@@ -253,6 +254,7 @@ Usage:
                 validate .cfiwv/code-map.yaml against the drawn modules
   cfiwv codemap scaffold [--root DIR] [--write] [--lang cpp|ts|js|py] [--json]
                 create the directories/stub files the code map asks for (dry run)
+  cfiwv architecture check|list [--root DIR] [--json]
   cfiwv arch doc      [--root DIR] [--out docs/arch] [--check] [--json]
                 generate docs/arch from groups.yaml + code-map.yaml
   cfiwv arch scaffold  same as codemap scaffold
@@ -397,7 +399,8 @@ const MAP_USAGE = [
     '  cfiwv map summary get|set [<text>] [--write] [--json]',
     '  cfiwv map profile get|set [<name>] [--write] [--json]',
     '  cfiwv map symbol list|get|add|set|rm [<sym>] [--kind K] [--label L] [--note N] [--file F] [--line N] [--write] [--fragment maps/<x>.yaml] [--json]',
-    '  cfiwv map node list|add|rm [<sym>] [--group <id>] [--label L] [--note N] [--file F] [--line N] [--kind K] [--write] [--fragment maps/<x>.yaml] [--json]',
+    '  cfiwv map node list|add|rm [<id>] [--group <id>] [--label L] [--note N] [--file F] [--line N] [--kind K] [--write] [--fragment maps/<x>.yaml] [--json]',
+    '                add 只要求唯一 id；其他字段都是可选属性',
     '  cfiwv map group list|get|add|set|rm [<id>] [--title T] [--level N] [--desc D] [--layer L] [--write] [--fragment maps/<x>.yaml] [--json]',
     '      [--contract C] [--interfaces I] [--nonGoals N]   # 设计态字段（L1 写 contract，L2 写 interfaces/nonGoals）',
     '      [--status design|impl|verified]                  # 这个模块/构件落地到哪一步（不写 = 未标注）',
@@ -3498,6 +3501,32 @@ function cmdCodeMap(root: string, args: ParsedArgs): number {
     return report.ok ? 0 : 1;
 }
 
+function cmdArchitecture(root: string, args: ParsedArgs): number {
+    if (args.sub !== 'check' && args.sub !== 'list') {
+        process.stderr.write('usage: cfiwv architecture check|list [--root DIR] [--json]\n');
+        return 2;
+    }
+    const loaded = loadArchitectures(root);
+    if (loaded.error) {
+        if (has(args, 'json')) log(JSON.stringify({ ok: false, error: loaded.error.detail }, null, 2));
+        else process.stderr.write('ARCH-ERROR ' + loaded.error.detail + '\n');
+        return 1;
+    }
+    if (loaded.doc === undefined) {
+        if (has(args, 'json')) log(JSON.stringify({ ok: true, present: false, scopes: [] }, null, 2));
+        else log('no architectures.yaml — legacy project scope mode');
+        return 0;
+    }
+    const report = validateArchitectures(loaded.doc);
+    if (has(args, 'json')) {
+        log(JSON.stringify({ ok: !report.issues.some(item => item.severity === 'error'), ...report }, null, 2));
+    } else {
+        for (const item of report.issues) log(item.severity.toUpperCase() + ' ' + item.code + ' ' + item.detail);
+        if (report.doc) log('ok: ' + report.doc.scopes.length + ' scope(s) · ' + report.doc.objects.length + ' abstract object(s) · ' + report.doc.memberships.length + ' membership(s)');
+    }
+    return report.issues.some(item => item.severity === 'error') ? 1 : 0;
+}
+
 function cmdArch(root: string, args: ParsedArgs): number {
     if (args.sub === 'scaffold') {
         return cmdCodeMap(root, { ...args, sub: 'scaffold' });
@@ -4204,6 +4233,8 @@ async function main(): Promise<number> {
             return cmdCodeMap(projectRoot(args), args);
         case 'arch':
             return cmdArch(projectRoot(args), args);
+        case 'architecture':
+            return cmdArchitecture(projectRoot(args), args);
         case 'scene':
             return cmdScene(projectRoot(args), args);
         case 'view':

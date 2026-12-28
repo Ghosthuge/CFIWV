@@ -155,6 +155,8 @@ const VIEW: JsonSchema = {
         kind: { enum: [...VIEW_DEF_KINDS] },
         source: { enum: ['hand', 'ai'] },
         role: { enum: ['architecture', 'perspective'] },
+        scope: { type: 'string', minLength: 1, pattern: '^[A-Za-z0-9_-]+$' },
+        status: { enum: ['proposed', 'partial', 'verified'] },
         basis: { type: 'string', minLength: 1 },
         nodes: { type: 'array', items: ID, minItems: 1, maxItems: VIEW_MAX_NODES },
         edges: { type: 'array', items: FLOW_PAIR },
@@ -431,6 +433,68 @@ export const SCENES_FILE_SCHEMA: JsonSchema = {
 };
 
 /** `.cfiwv/views.yaml` — a view is a subset of one level's nodes, never a copy. */
+export const ARCHITECTURES_FILE_SCHEMA: JsonSchema = {
+    $schema: JSON_SCHEMA_DRAFT,
+    title: 'CFIWV architecture scopes',
+    type: 'object',
+    required: ['schema'],
+    properties: {
+        schema: { const: 'cfiwv-architectures/1' },
+        scopes: {
+            type: 'array',
+            items: {
+                type: 'object',
+                required: ['id', 'title', 'kind'],
+                properties: {
+                    id: { type: 'string', pattern: '^[A-Za-z0-9_-]+$' },
+                    title: { type: 'string', minLength: 1 },
+                    kind: { enum: ['system', 'subsystem', 'component', 'concept'] },
+                    parent: { type: 'string' },
+                    status: { enum: ['proposed', 'partial', 'verified'] },
+                    description: { type: 'string' },
+                },
+                additionalProperties: false,
+            },
+        },
+        objects: {
+            type: 'array',
+            items: {
+                type: 'object',
+                required: ['id', 'title', 'kind', 'scope'],
+                properties: {
+                    id: { type: 'string', pattern: '^[A-Za-z0-9_.:-]+$' },
+                    title: { type: 'string', minLength: 1 },
+                    kind: { enum: ['system', 'subsystem', 'component', 'concept'] },
+                    scope: { type: 'string', minLength: 1 },
+                    parent: { type: 'string' },
+                    status: { enum: ['proposed', 'partial', 'verified'] },
+                    description: { type: 'string' },
+                },
+                additionalProperties: false,
+            },
+        },
+        memberships: {
+            type: 'array',
+            items: {
+                type: 'object',
+                required: ['object', 'ref'],
+                properties: { object: { type: 'string', minLength: 1 }, ref: { type: 'string', minLength: 1 }, role: { type: 'string' } },
+                additionalProperties: false,
+            },
+        },
+        relations: {
+            type: 'array',
+            items: {
+                type: 'object',
+                required: ['from', 'to', 'kind'],
+                properties: { from: { type: 'string', minLength: 1 }, to: { type: 'string', minLength: 1 }, kind: { enum: ['contains', 'depends_on', 'runtime_flow', 'evidence'] }, label: { type: 'string' } },
+                additionalProperties: false,
+            },
+        },
+    },
+    additionalProperties: false,
+};
+
 export const VIEWS_FILE_SCHEMA: JsonSchema = {
     $schema: JSON_SCHEMA_DRAFT,
     title: 'CFIWV 图（.cfiwv/views.yaml）',
@@ -515,6 +579,7 @@ export const ALIASES_FILE_SCHEMA: JsonSchema = {
 
 /** Every authored file the tool knows how to check, in the order `map schema` prints them. */
 export const MAP_SCHEMAS: readonly MapSchemaEntry[] = [
+    { name: 'architectures', file: '.cfiwv/architectures.yaml', fileMatch: ['.cfiwv/architectures.yaml', '.cfiwv/architectures.yml'], schema: ARCHITECTURES_FILE_SCHEMA },
     { name: 'groups', file: '.cfiwv/groups.yaml', fileMatch: ['.cfiwv/groups.yaml', '.cfiwv/groups.yml'], schema: GROUPS_FILE_SCHEMA },
     { name: 'fragment', file: '.cfiwv/maps/*.yaml', fileMatch: ['.cfiwv/maps/*.yaml', '.cfiwv/maps/*.yml'], schema: FRAGMENT_FILE_SCHEMA },
     { name: 'scenes', file: '.cfiwv/scenes.yaml', fileMatch: ['.cfiwv/scenes.yaml', '.cfiwv/scenes.yml'], schema: SCENES_FILE_SCHEMA },

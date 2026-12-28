@@ -50,6 +50,7 @@ import { loadStaticGraph, normalizeStaticEvidence } from './core/staticGraph';
 import { SCENES_SCHEMA, loadScenes, validateScenes } from './core/scenes';
 import { prepareScene, type SceneDraft } from './core/sceneDraft';
 import { SCENES_SCHEMA_V2, isScenesV2, loadScenes2, validateScenes2 } from './core/scenes2';
+import { loadArchitectures, validateArchitectures } from './core/architectures';
 import {
     appendView,
     buildFrameView,
@@ -119,6 +120,7 @@ const EDIT_MESSAGES = new Set<string>([
     'updateGroup',
     // attaching a function writes nodes/symbols/edges; a drag writes layout positions.
     'pickFunction',
+    'addNodeId',
     'saveLayout',
 ]);
 
@@ -143,6 +145,7 @@ type IncomingMessage =
           oldTo?: string;
       }
     | { type: 'pickFunction'; from?: string; fromHandle?: HandleSide; at?: Point }
+    | { type: 'addNodeId'; at?: Point }
     | {
           type: 'updateEdge';
           from?: string;
@@ -1003,6 +1006,19 @@ export class CanvasPanel implements vscode.Disposable {
         }
         if (root) {
             try {
+                const loadedArchitectures = loadArchitectures(root);
+                if (loadedArchitectures.error) model.architecturesError = loadedArchitectures.error.detail;
+                else if (loadedArchitectures.doc !== undefined) {
+                    const architectureReport = validateArchitectures(loadedArchitectures.doc);
+                    if (architectureReport.doc) {
+                        model.architectures = architectureReport.doc.scopes;
+                        model.architectureObjects = architectureReport.doc.objects;
+                        model.architectureMemberships = architectureReport.doc.memberships;
+                        model.architectureRelations = architectureReport.doc.relations;
+                    }
+                    const architectureProblems = architectureReport.issues.filter(item => item.severity === 'error');
+                    if (architectureProblems.length > 0) model.architecturesError = architectureProblems.map(item => item.detail).join('；');
+                }
                 const loadedViews = loadViews(root);
                 if (loadedViews.error) {
                     model.viewsError = loadedViews.error.detail;
@@ -1023,7 +1039,7 @@ export class CanvasPanel implements vscode.Disposable {
                             bands: this.doc.bands,
                         });
                     }
-                    const report = validateViews(levelModels, loadedViews.doc);
+                    const report = validateViews(levelModels, loadedViews.doc, { scopes: model.architectures?.map(item => item.id) });
                     this.views = report.views;
                     model.views = report.views;
                     model.viewsIssues = [
@@ -1248,6 +1264,16 @@ export class CanvasPanel implements vscode.Disposable {
                     this.log(`[canvas] connect ${message.from} -> ${message.to}`);
                     this.reload();
                 }
+                return;
+            }
+            case 'addNodeId': {
+                const id = await this.addNodeId();
+                if (!id) return;
+                addNode(root, id);
+                if (message.at && typeof message.at.x === 'number' && typeof message.at.y === 'number') {
+                    this.queueLayout({ [id]: { x: Math.round(message.at.x), y: Math.round(message.at.y) } });
+                }
+                this.reload();
                 return;
             }
             case 'pickFunction': {
@@ -2034,9 +2060,27 @@ export class CanvasPanel implements vscode.Disposable {
         return walk(Array.isArray(symbols) ? symbols : [], []);
     }
 
+    private async addNodeId(): Promise<string | undefined> {
+        const value = await vscode.window.showInputBox({
+            title: 'CFIWV: 添加节点',
+            placeHolder: '只输入唯一 ID，例如 concept:driver-init 或 function:file.c:init',
+            prompt: '首次添加只需要 ID。名称、文件、行号和说明可以稍后由 AI 或属性补充。',
+            ignoreFocusOut: true,
+            validateInput: (input) => {
+                const id = input.trim();
+                if (!id) return 'ID 不能为空';
+                if (id.startsWith('group:')) return 'group: 是分组引用，请添加节点 ID';
+                if (id.length > 300) return 'ID 最多 300 个字符';
+                return undefined;
+            },
+        });
+        const id = value?.trim();
+        return id || undefined;
+    }
+
     private async pickFunction(): Promise<FocusInfo | undefined> {
         const query = await vscode.window.showInputBox({
-            title: 'CFIWV: 把一个函数接到画布上',
+            title: 'CFIWV: 选择代码函数接到画布上',
             placeHolder: '函数名片段（留空 = 列出全部符号）',
             ignoreFocusOut: true,
         });

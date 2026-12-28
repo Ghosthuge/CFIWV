@@ -58,6 +58,18 @@
               "perspective"
             ]
           },
+          "scope": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "partial",
+              "verified"
+            ]
+          },
           "basis": {
             "type": "string",
             "minLength": 1

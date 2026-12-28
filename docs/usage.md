@@ -43,7 +43,7 @@ cfiwv skill install --dest ~/.dsh/skills
 3. 用 `cfiwv map check --root <项目> --code <源码根> --verify-lines --json` 检查整个证据图。查看 `counts.l0` 中的 `ungrouped` 和 `missingLocation`。前者是实际无 L1 的节点数，后者统计位置字段缺失，文件不存在和错行另看 `issues`。短名命中仍需核对是否是定义。
 4. 需要讲解时写 `scenes.yaml` / `views.yaml`（见 [scenes.md](scenes.md)），或用 `cfiwv explain` 生成关系导读。
 
-新建 L0 节点时用 `map node add <sym> --group <L1-id> --file <路径> --line <行号> --note "<说明>" --root <项目>` 预演，核对后加 `--write`。组关系写在 `edges`，不要将组和未接入的端点当成函数。多个概念可引用同一函数，函数只需一个 L1 归属。
+新建 L0 节点只需要唯一 ID。可先用 map node add <id> --root <项目> --write 接入，或在画布点击“添加节点”后输入 ID。label、file、line、note、kind 都是可补充属性，后续由属性栏或 AI 填写。需要一次性绑定已有构件时，再额外使用 --group 和属性参数。组关系写在 edges，多个概念可引用同一节点。
 
 只看一处可用 `cfiwv map model-dump --root <项目> --level 0 --group <构件ID> --compact`。返回构件和直接相邻的函数，按 `band` 区分归属。看模块内部则用 `--level 1 --group <模块ID>`。省略 `--group` 可看指定层全图。紧凑输出省略布局、场景与视图，截图使用完整导出。
 

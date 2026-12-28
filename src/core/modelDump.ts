@@ -17,6 +17,7 @@ import { loadScenes, validateScenes } from './scenes';
 import { isScenesV2, loadScenes2, validateScenes2 } from './scenes2';
 import { projectStep, projectView, renderMermaid, type ViewSpec } from './viewProject';
 import { checkSceneViews, isViewsSchema, loadViews, validateViews, type ViewDef } from './views';
+import { loadArchitectures, validateArchitectures } from './architectures';
 
 export interface DumpViewSpec {
     viewId: string;
@@ -85,6 +86,20 @@ export function dumpCanvasModel(root: string, level: CanvasLevel, parentGroupId?
     if (doc.summary) {
         model.summary = doc.summary;
     }
+    const architectureInput = loadArchitectures(root);
+    if (architectureInput.error) model.architecturesError = architectureInput.error.detail;
+    else if (architectureInput.doc !== undefined) {
+        const architectureReport = validateArchitectures(architectureInput.doc);
+        if (architectureReport.doc) {
+            model.architectures = architectureReport.doc.scopes;
+            model.architectureObjects = architectureReport.doc.objects;
+            model.architectureMemberships = architectureReport.doc.memberships;
+            model.architectureRelations = architectureReport.doc.relations;
+        }
+        const architectureProblems = architectureReport.issues.filter(item => item.severity === 'error');
+        if (architectureProblems.length > 0) model.architecturesError = architectureProblems.map(item => item.detail).join('；');
+    }
+
     // A local inspection does not need the full project's scene/view projections.
     if (options.compact) return { ok: true, model };
     const sceneModel = level === 0 && !parentGroupId ? model : sceneModelOf(build);
@@ -124,7 +139,7 @@ export function dumpCanvasModel(root: string, level: CanvasLevel, parentGroupId?
                 levelModels[lv] = models[lv];
             }
         }
-        const report = validateViews(levelModels, loadedViews.doc);
+        const report = validateViews(levelModels, loadedViews.doc, { scopes: model.architectures?.map(item => item.id) });
         model.views = report.views;
         model.viewsIssues = [
             ...report.issues,

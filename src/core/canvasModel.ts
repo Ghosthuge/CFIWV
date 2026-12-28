@@ -9,6 +9,7 @@
 
 import * as path from 'path';
 import type { ViewDef } from './views';
+import type { ArchitectureScope, ArchitectureObject, ArchitectureMembership, ArchitectureRelation } from './architectures';
 import {
     groupColor,
     groupRefId,
@@ -179,6 +180,12 @@ export interface CanvasModel {
     viewWindow?: { x: number; y: number; width: number; height: number };
     /** Authored diagrams from `.cfiwv/views.yaml` (same-level node subsets). */
     views?: ViewDef[];
+    /** Declared architecture scopes and many-to-many abstract memberships. */
+    architectures?: ArchitectureScope[];
+    architectureObjects?: ArchitectureObject[];
+    architectureMemberships?: ArchitectureMembership[];
+    architectureRelations?: ArchitectureRelation[];
+    architecturesError?: string;
     /** views.yaml problems + scene<->view consistency problems. */
     viewsIssues?: Array<{ code: string; severity: 'error' | 'warn'; viewId?: string; detail: string }>;
     viewsError?: string;

@@ -162,6 +162,13 @@ export default function App() {
     const detail = useStore(detailAt);
 
     const [model, setModel] = useState(null);
+    const [activeScope, setActiveScope] = useState('');
+    const availableScopes = model?.architectures || [];
+    useEffect(() => {
+        if (!availableScopes.length) { setActiveScope(''); return; }
+        setActiveScope(current => availableScopes.some(item => item.id === current) ? current : availableScopes[0].id);
+    }, [model?.architectures]);
+    const scopedViews = (model?.views || []).filter(view => !view.scope || !activeScope || view.scope === activeScope);
     const [work, setWork] = useState(null);
     const [cardRequest, requestCard] = useState(null);
     const sceneFocus = useRef(null);
@@ -999,7 +1006,7 @@ export default function App() {
             x: rect.left + rect.width / 2,
             y: rect.top + rect.height / 2,
         });
-        send({ type: 'pickFunction', at: point });
+        send({ type: 'addNodeId', at: point });
     }, [rf]);
 
     const autoLayout = useCallback(() => {
@@ -1918,7 +1925,10 @@ export default function App() {
             <TopBar
                 onWork={model?.workbench ? id => openWork(id) : null}
                 model={model}
-                authoredViews={model?.views || []}
+                architectures={availableScopes}
+                activeScope={activeScope}
+                onScope={setActiveScope}
+                authoredViews={scopedViews}
                 activeViewId={viewText?.viewId || ''}
                 onOpenAuthoredView={openAuthoredView}
                 selection={selection}
@@ -2137,13 +2147,13 @@ export default function App() {
                             <div>已有代码可在编辑器按 Ctrl+Alt+J 接入函数。</div>
                             {model.workbench && <div className="cf-start">
                                 <button className="cf-btn cf-btn-primary" onClick={() => startCard()}>向 AI 说目标　Ctrl+Alt+U</button>
-                                <button className="cf-btn" onClick={requestNewNode}>选择函数</button>
+                                <button className="cf-btn" onClick={requestNewNode}>添加节点</button>
                             </div>}
                         </div>
                     ) : null}
                 </div>
                 )}
-                {model?.workbench && <Workbench data={model.workbench} views={model.views} request={work} close={() => setWork(null)}
+                {model?.workbench && <Workbench data={model.workbench} views={scopedViews} request={work} close={() => setWork(null)}
                     {...{cardRequest, selection, edges:model.edges, setStatus, keepVisible, sceneFocus}}
                     scenes={sceneList} history={history} play={id => beginScene(id, undefined, scenePlayer?.preview)} />}
                 <div className="cf-right" data-closed={rightClosed}>
@@ -2239,7 +2249,7 @@ export default function App() {
             {dockView ? (
                 <ViewDock
                     view={dockView}
-                    authoredViews={model?.views || []}
+                    authoredViews={scopedViews}
                     data={model?.workbench} selected={selection.nodeIds}
                     kinds={viewKindsFor(viewLevel)}
                     level={viewLevel}

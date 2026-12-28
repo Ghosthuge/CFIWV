@@ -30,6 +30,7 @@ export const VIEW_DEF_KINDS: ViewDefKind[] = ['sequence', 'swimlane', 'callflow'
 export const FRAMEWORK_LEVEL = 2;
 /** Whether a view describes the project's structure or one task's projection. */
 export type ViewRole = 'architecture' | 'perspective';
+export type ViewStatus = 'proposed' | 'partial' | 'verified';
 
 export interface ViewLayoutHint {
     direction?: 'LR' | 'TB';
@@ -45,6 +46,10 @@ export interface ViewDef {
     kind: ViewDefKind;
     /** The canonical overview is architecture. Task-specific projections are perspective. */
     role?: ViewRole;
+    /** Architecture scope this view belongs to. */
+    scope?: string;
+    /** Confidence/coverage state. partial is expected during incremental expansion. */
+    status?: ViewStatus;
     /** Optional canonical view this perspective was derived from. */
     basis?: string;
     /** 生成来源，doctor 用；不影响渲染。 */
@@ -100,6 +105,8 @@ export const VIEW_RULES: Array<{ code: string; severity: ViewIssueSeverity; fix:
     { code: 'VIEW-NO-EDGES', severity: 'warn', fix: '图上没有任何边，可能讲不清关系' },
     { code: 'VIEW-BAD-SOURCE', severity: 'warn', fix: 'source 只能是 hand / ai' },
     { code: 'VIEW-BAD-ROLE', severity: 'error', fix: 'role 只能是 architecture / perspective' },
+    { code: 'VIEW-BAD-SCOPE', severity: 'error', fix: 'scope 必须引用 architectures.yaml 中已声明的范围' },
+    { code: 'VIEW-BAD-STATUS', severity: 'error', fix: 'status 只能是 proposed / partial / verified' },
     { code: 'VIEW-BAD-BASIS', severity: 'error', fix: 'basis 必须引用同一 views.yaml 中已有的事实架构图 id' },
     { code: 'VIEW-BAD-GRID', severity: 'error', fix: '框架图 grid 按行引用 nodes 中的每个模块，跨行模块须在同一列连续出现' },
     { code: 'VIEW-BAD-LAYOUT', severity: 'warn', fix: 'layout 只支持 direction(LR|TB) 与 lanes[]' },
@@ -271,6 +278,7 @@ function hasCoordinates(value: unknown, depth = 0): boolean {
 export function validateViews(
     models: Partial<Record<0 | 1 | 2, CanvasModel>>,
     raw: unknown,
+    options: { scopes?: Iterable<string> } = {},
 ): ViewsReport {
     const views: ViewDef[] = [];
     const rejected: ViewDef[] = [];
@@ -306,7 +314,7 @@ export function validateViews(
         };
 
         for (const key of Object.keys(rawView)) {
-            if (!['id', 'title', 'level', 'kind', 'source', 'role', 'basis', 'nodes', 'edges', 'layout', 'note'].includes(key)) {
+            if (!['id', 'title', 'level', 'kind', 'source', 'role', 'scope', 'status', 'basis', 'nodes', 'edges', 'layout', 'note'].includes(key)) {
                 push('VIEW-UNKNOWN-KEY', `views[${index}].${key} 不是已定义的字段`);
             }
         }
@@ -348,6 +356,18 @@ export function validateViews(
         if (rawView.role !== undefined) {
             if (rawView.role === 'architecture' || rawView.role === 'perspective') role = rawView.role;
             else push('VIEW-BAD-ROLE', `views[${index}].role 只能是 architecture / perspective`);
+        }
+        const scope = rawView.scope === undefined ? undefined : asString(rawView.scope);
+        if (scope && options.scopes && !new Set(options.scopes).has(scope)) {
+            push('VIEW-BAD-SCOPE', 'views[' + index + '].scope「' + scope + '」不在 architectures.yaml 的 scopes 中');
+        }
+        if (rawView.scope !== undefined && !scope) {
+            push('VIEW-BAD-SCOPE', 'views[' + index + '].scope 必须是非空 id');
+        }
+        let status: ViewStatus | undefined;
+        if (rawView.status !== undefined) {
+            if (rawView.status === 'proposed' || rawView.status === 'partial' || rawView.status === 'verified') status = rawView.status;
+            else push('VIEW-BAD-STATUS', 'views[' + index + '].status 只能是 proposed / partial / verified');
         }
         const basis = rawView.basis === undefined ? undefined : asString(rawView.basis);
         if (rawView.basis !== undefined && !basis) {
@@ -482,6 +502,8 @@ export function validateViews(
                 kind,
                 ...(source ? { source } : {}),
                 ...(role ? { role } : {}),
+                ...(scope ? { scope } : {}),
+                ...(status ? { status } : {}),
                 ...(basis ? { basis } : {}),
                 nodes,
                 edges,
