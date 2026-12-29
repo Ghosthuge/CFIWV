@@ -1815,9 +1815,10 @@ try {
             await sleep(100);
         };
         const ref = { op:'reference',from:'concept:entry',to:'concept:check' };
+        const acceptsBeforeOutOfScope = (await messages('acceptProposal')).length;
         await replyFromDsh([ref,{op:'module',id:'other'}]);
         await waitFor('out-of-scope rejected', "!!document.querySelector('.cf-chat-status[role=alert]')", 3000);
-        check('越界提案未进入保存', (await messages('acceptProposal')).length === 1);
+        check('越界提案未进入保存', (await messages('acceptProposal')).length === acceptsBeforeOutOfScope);
         await clickText('.wk-derive button','补第 2 步依据');
         replyId = (await messages('propose')).at(-1).replyId;
         await replyFromDsh([
@@ -1906,7 +1907,7 @@ try {
         await clickText('.cf-work button','返回总览');
         await clickText('.cf-tier-info button','只补当前模块');
         const component = (await messages('propose')).at(-1);
-        check('框架跳转后提问限定在所选模块',component.prompt.includes('group:store') && component.guide.includes('component 必填'));
+        check('框架跳转后提问限定在所选模块',component.prompt.includes('group:store') && component.guide.includes('component 提供'));
         await clickText('.cf-chat-status button','结束');
         await pressEscape();
     });
