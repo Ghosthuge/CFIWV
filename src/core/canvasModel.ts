@@ -23,6 +23,7 @@ import {
     type GroupLevel,
     type GroupStatus,
     type HandleSide,
+    type EvidenceKind,
     type StoredEdge,
 } from './groups';
 import type { PlayScene } from './playback';
@@ -39,6 +40,8 @@ export interface CanvasNode {
     /** The un-renamed short name / group title. */
     baseLabel: string;
     kind: 'function' | 'group';
+    /** Optional semantic kind for a non-code object. `kind` stays compatible with the renderer. */
+    evidenceKind?: EvidenceKind;
     level: CanvasLevel;
     className?: string;
     file?: string;
@@ -525,6 +528,9 @@ function buildFunctionLayer(input: BuildCanvasInput): {
             inEdges: 0,
             outEdges: 0,
         };
+        if (annotation?.evidenceKind) {
+            node.evidenceKind = annotation.evidenceKind;
+        }
         if (annotation?.className) {
             node.className = annotation.className;
         }

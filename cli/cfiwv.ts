@@ -242,6 +242,7 @@ Usage:
   cfiwv modules suggest [--root DIR]
   cfiwv check   [--root DIR] [--strict]
   cfiwv doctor  [--root DIR]                      # 开工预检：环境/渲染器/git/图与 HEAD/本地状态
+  cfiwv root    [--root DIR] [--json]             # 显示当前图根、mapHash、选择状态和画布统计
   cfiwv explain --anchor SYM [--direction callees|callers|both] [--depth N] [--max-steps N]
                 [--static auto|FILE] [--evidence priority|all] [--max-fanout N] [--json]
   cfiwv explain --search TEXT [--json]
@@ -487,6 +488,58 @@ function projectRoot(args: ParsedArgs): string {
         fail(`root does not exist: ${root}`);
     }
     return root;
+}
+
+/** Show the exact root and projection the agent or panel should be using. */
+function cmdRoot(root: string, args: ParsedArgs): number {
+    const mapFile = groupsPath(root);
+    const exists = fs.existsSync(mapFile);
+    let mapHash: string | undefined;
+    let canvas: { nodes: number; edges: number; groups: number; ungrouped: number } | undefined;
+    let parseError: string | undefined;
+    if (exists) {
+        try {
+            mapHash = computeMapHash(root);
+            const loaded = loadMapDoc(root);
+            parseError = loaded.doc.parseError;
+            if (!parseError && loaded.errors.length === 0) {
+                const model = buildCanvasModel({
+                    groups: loaded.doc.groups,
+                    nodes: loaded.doc.nodes,
+                    edges: loaded.doc.edges,
+                    symbols: loaded.doc.symbols,
+                    layout: {},
+                    level: 0,
+                    bands: loaded.doc.bands,
+                });
+                canvas = model.stats;
+            }
+        } catch (error) {
+            parseError = error instanceof Error ? error.message : String(error);
+        }
+    }
+    const selection = readSelectionForRoot(root);
+    const result = {
+        root,
+        groupsFile: mapFile,
+        exists,
+        mapHash: mapHash ?? null,
+        canvas: canvas ?? null,
+        selection: selection ? { source: selection.source, root: selection.record.root, mapHash: selection.record.mapHash ?? null } : null,
+        staleSelection: Boolean(selection?.record.mapHash && mapHash && selection.record.mapHash !== mapHash),
+        ...(parseError ? { parseError } : {}),
+    };
+    if (has(args, 'json')) {
+        log(JSON.stringify(result, null, 2));
+    } else {
+        log(`cfiwv root — ${root}`);
+        log(`  groups     ${mapFile} ${exists ? '（存在）' : '（不存在）'}`);
+        log(`  mapHash    ${mapHash ?? '—'}`);
+        log(`  canvas L0  ${canvas ? `${canvas.nodes} nodes · ${canvas.edges} edges · ${canvas.groups} groups` : '—'}`);
+        log(`  selection  ${selection ? `${selection.source} · ${selection.record.mapHash ?? '无 mapHash'}${result.staleSelection ? ' · 已过期' : ''}` : '无'}`);
+        if (parseError) log(`  parse      ${parseError}`);
+    }
+    return exists && !parseError ? 0 : 1;
 }
 
 class CliExit extends Error {
@@ -2692,8 +2745,8 @@ function cmdMapModelDump(root: string, args: ParsedArgs): number {
     const { model } = outcome;
     const text = compact ? JSON.stringify({
         level, parentGroupId: model.parentGroupId, stats: model.stats,
-        nodes: model.nodes.map(({ sym, label, band, file, line, note, description }) =>
-            ({ sym, label, band: band?.id, file, line, note, description })),
+        nodes: model.nodes.map(({ sym, label, band, file, line, note, description, evidenceKind }) =>
+            ({ sym, label, band: band?.id, file, line, note, description, evidenceKind })),
         edges: model.edges.map(({ from, to, label, kind, n, evidence, rationale }) =>
             ({ from, to, label, kind, n, evidence, rationale })),
     }) : JSON.stringify(model, null, 2);
@@ -4321,6 +4374,8 @@ async function main(): Promise<number> {
             return cmdCheck(projectRoot(args), args);
         case 'doctor':
             return cmdDoctor(projectRoot(args));
+        case 'root':
+            return cmdRoot(projectRoot(args), args);
         case 'explain':
             return cmdExplain(projectRoot(args), args);
         case 'static':

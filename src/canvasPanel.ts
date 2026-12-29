@@ -222,6 +222,9 @@ export class CanvasPanel implements vscode.Disposable {
     /** `cfiwv.nodeSelected` context key, pushed only when it actually flips. */
     private nodeSelectedContext = false;
     private readonly disposables: vscode.Disposable[] = [];
+    /** Watch the bound .cfiwv files so an agent write appears without closing the canvas. */
+    private mapWatchers: vscode.FileSystemWatcher[] = [];
+    private mapReloadTimer?: ReturnType<typeof setTimeout>;
     /** Root selected when this canvas was opened. It must not follow another editor silently. */
     private boundRoot?: string;
 
@@ -269,6 +272,7 @@ export class CanvasPanel implements vscode.Disposable {
                 localResourceRoots: [media],
             },
         );
+        this.watchBoundMap(root);
         this.panel.webview.html = this.html(this.panel.webview, media);
         this.panel.onDidDispose(() => {
             this.panel = undefined;
@@ -276,6 +280,7 @@ export class CanvasPanel implements vscode.Disposable {
             this.webviewReady = false;
             this.pendingCards = [];
             this.cancelStepReplyWatch();
+            this.clearMapWatchers();
             // A closed canvas has no selection: MCP must answer "not selected", not a stale node.
             this.selection = { nodeIds: [], edgeIds: [] };
             this.syncSelectionContext();
@@ -487,6 +492,7 @@ export class CanvasPanel implements vscode.Disposable {
         }
         this.panel?.dispose();
         this.panel = undefined;
+        this.clearMapWatchers();
     }
 
     // --- internals ---------------------------------------------------------
@@ -517,6 +523,7 @@ export class CanvasPanel implements vscode.Disposable {
         }).then((item) => {
             if (!item) return;
             this.boundRoot = item.root;
+            this.watchBoundMap(item.root);
             this.selection = { nodeIds: [], edgeIds: [] };
             this.output?.appendLine(`[canvas] selected root=${item.root}`);
             if (this.panel) this.reload();
@@ -537,6 +544,48 @@ export class CanvasPanel implements vscode.Disposable {
         return resolution.kind === 'explicit' || resolution.kind === 'nearest' || resolution.kind === 'single'
             ? resolution.root
             : undefined;
+    }
+
+    private clearMapWatchers(): void {
+        if (this.mapReloadTimer) {
+            clearTimeout(this.mapReloadTimer);
+            this.mapReloadTimer = undefined;
+        }
+        for (const watcher of this.mapWatchers) watcher.dispose();
+        this.mapWatchers = [];
+    }
+
+    private watchBoundMap(root: string): void {
+        this.clearMapWatchers();
+        if (typeof vscode.workspace.createFileSystemWatcher !== 'function') return;
+        const patterns = [
+            '.cfiwv/groups.yaml',
+            '.cfiwv/maps/**/*.yaml',
+            '.cfiwv/layout.json',
+            '.cfiwv/view.json',
+            '.cfiwv/views.yaml',
+            '.cfiwv/scenes.yaml',
+            '.cfiwv/architectures.yaml',
+        ];
+        for (const pattern of patterns) {
+            // Pass an absolute glob string instead of constructing RelativePattern directly.
+            // This also keeps the host test stub and older VS Code runtimes compatible.
+            const glob = path.join(root, pattern).replace(/\\/g, '/');
+            const watcher = vscode.workspace.createFileSystemWatcher(glob);
+            const changed = () => {
+                if (this.mapReloadTimer) clearTimeout(this.mapReloadTimer);
+                this.mapReloadTimer = setTimeout(() => {
+                    this.mapReloadTimer = undefined;
+                    if (!this.panel || this.boundRoot !== root) return;
+                    this.output?.appendLine(`[canvas] external map change, reload root=${root}`);
+                    this.reload();
+                }, 250);
+            };
+            watcher.onDidChange(changed, undefined, this.disposables);
+            watcher.onDidCreate(changed, undefined, this.disposables);
+            watcher.onDidDelete(changed, undefined, this.disposables);
+            this.mapWatchers.push(watcher);
+        }
     }
 
     // --- selection hand-off to the MCP server (read-only file write) --------
@@ -1115,9 +1164,10 @@ export class CanvasPanel implements vscode.Disposable {
         }
         Object.assign(model, { workbench: workbenchModel(this.doc) });
         void this.panel.webview.postMessage({ type: 'canvas', model });
+        const rootText = this.boundRoot || '未绑定';
         const statusText = this.loadError
             ? `画布数据读取失败：${this.loadError}（修复 .cfiwv/groups.yaml 后刷新画布）`
-            : `${model.stats.nodes} 个节点 · ${model.stats.edges} 条边${
+            : `图根 ${rootText} · ${model.stats.nodes} 个节点 · ${model.stats.edges} 条边${
                   model.stats.ungrouped > 0 ? ` · ${model.stats.ungrouped} 条边跨出可见范围` : ''
               }${this.layoutNote ? ` · ${this.layoutNote}` : ''}`;
         void this.panel.webview.postMessage({ type: 'status', text: statusText });

@@ -209,6 +209,8 @@ cfiwv arch doc --root . --out docs/arch --check  # CI：只检查不写
    设计态允许 L0 为空（`BUDGET-L0` / `BUDGET-EDGE` 在 `mode: design` 下直接跳过、不报 warn），
    但必须末行 `canvas map OK` 且 exit 0；坏 YAML/空图会 FAIL（`GROUPS-*`），不是通过。
 5. 实现之后：删 `mode`、补 L0 的 `file:line`，再交 `cfiwv-architecture` 的演进模式补证据。
+
+设计态验收也要确认当前根目录和实际 CanvasModel。优先复用已有 `views.yaml`、scene 和泳道投影来表达流程或证据关系。只有现有工作台无法表达时才提出新增页面，并先征求用户意见。
 6. 有框架文档依据时：`.cfiwv/investigation.md` 里列出每一条文档↔代码差异及其裁决（核对通过也写"核对过，一致"）。固定放 `<target>/.cfiwv/`。
 7. 交付给用户：模块表 + 关键 ADR + 目录表 + 骨架清单（`git status` 里应是待提交的新文件）。
 8. 需求覆盖自检：回到 D0.5 的台账逐条标"负责模块 / 对外接口 / 验收口径"；`map` 真支持 `requirements` /

@@ -167,6 +167,15 @@
           "kind": {
             "type": "string"
           },
+          "evidenceKind": {
+            "enum": [
+              "data",
+              "report",
+              "ref",
+              "claim",
+              "evidence"
+            ]
+          },
           "line": {
             "type": "integer",
             "minimum": 1

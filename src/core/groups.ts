@@ -195,7 +195,13 @@ export interface SymbolAnnotation {
     line?: number;
     /** `function` or `method`. */
     kind?: string;
+    /** Semantic kind for non-code objects rendered on the same canvas. */
+    evidenceKind?: EvidenceKind;
 }
+
+/** Evidence kinds share the normal node/edge/scene machinery without becoming functions. */
+export const EVIDENCE_KINDS = ['data', 'report', 'ref', 'claim', 'evidence'] as const;
+export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
 
 export type AnnotationMap = Record<string, SymbolAnnotation>;
 
@@ -2259,6 +2265,10 @@ export function sanitizeAnnotation(value: SymbolAnnotation): SymbolAnnotation | 
         }
         out[key] = trimmed;
     }
+    const evidenceKind = source.evidenceKind;
+    if (typeof evidenceKind === 'string' && (EVIDENCE_KINDS as readonly string[]).includes(evidenceKind)) {
+        out.evidenceKind = evidenceKind as EvidenceKind;
+    }
     const line = source.line;
     if (typeof line === 'number' && Number.isFinite(line)) {
         out.line = Math.trunc(line);
@@ -2305,6 +2315,7 @@ export type AnnotationPatch = {
     file?: string | null;
     line?: number | null;
     kind?: string | null;
+    evidenceKind?: EvidenceKind | null;
 };
 
 /** Merge one patch into the map; `null`/empty clears the field. Returns a new map. */
@@ -2322,6 +2333,11 @@ export function mergeAnnotation(map: AnnotationMap, sym: string, patch: Annotati
         } else {
             current[key] = trimmed;
         }
+    }
+    if ('evidenceKind' in patch) {
+        const value = patch.evidenceKind;
+        if (value && (EVIDENCE_KINDS as readonly string[]).includes(value)) current.evidenceKind = value;
+        else delete current.evidenceKind;
     }
     if ('line' in patch) {
         const line = patch.line;

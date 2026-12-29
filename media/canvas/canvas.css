@@ -668,6 +668,18 @@ body {
     border-radius: 10px;
 }
 
+/* Evidence keeps the normal node card and scene/swimlane interactions, while its
+   left edge and shape make the semantic object visible at a glance. */
+.cf-card-evidence {
+    border-style: dashed;
+    border-radius: 14px;
+}
+.cf-card-evidence-data { --cf-accent: #4dd0e1; }
+.cf-card-evidence-report { --cf-accent: #f6c85f; }
+.cf-card-evidence-ref { --cf-accent: #b69cff; }
+.cf-card-evidence-claim { --cf-accent: #ff8a65; }
+.cf-card-evidence-evidence { --cf-accent: #72e6a8; }
+
 .cf-card-selected,
 .react-flow__node.selected .cf-card {
     border-color: var(--cf-accent);

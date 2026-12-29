@@ -51,6 +51,7 @@ const ANNOTATION: JsonSchema = {
         className: { type: 'string' },
         file: { type: 'string' },
         kind: { type: 'string' },
+        evidenceKind: { enum: ['data', 'report', 'ref', 'claim', 'evidence'] },
         line: { type: 'integer', minimum: 1 },
     },
     additionalProperties: false,

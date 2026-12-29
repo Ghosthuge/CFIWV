@@ -25,6 +25,7 @@ function statusBadgeOf(node) {
 }
 
 const RELATION = { upstream: '上游', downstream: '下游', source: '起点', target: '终点', both: '上下游' };
+const EVIDENCE_LABEL = { data: '数据', report: '报告', ref: '参考', claim: '论断', evidence: '证据' };
 
 export function CanvasNode({ data, selected }) {
     const node = data.node || {};
@@ -32,10 +33,11 @@ export function CanvasNode({ data, selected }) {
     const accent = accentOf(node.color);
     const tint = tintOf(node.color, 0.13);
     const isGroup = node.kind === 'group';
+    const evidenceKind = !isGroup && typeof node.evidenceKind === 'string' ? node.evidenceKind : '';
     const badge = statusBadgeOf(node);
     const second = isGroup
         ? '成员 ' + (node.memberCount != null ? node.memberCount : 0)
-        : node.className || '(自由函数)';
+        : evidenceKind ? (EVIDENCE_LABEL[evidenceKind] || '证据对象') : node.className || '(自由函数)';
     const third = isGroup
         ? '组'
         : node.file
@@ -46,10 +48,10 @@ export function CanvasNode({ data, selected }) {
     const title = isGroup && groupIdOf(node.sym) ? 'group:' + groupIdOf(node.sym) : node.sym || '';
     return (
         <div
-            className={'cf-card' + (isGroup ? ' cf-card-group' : '') + (selected ? ' cf-card-selected' : '') + (dimmed ? ' cf-card-dim' : '')}
+            className={'cf-card' + (isGroup ? ' cf-card-group' : '') + (evidenceKind ? ' cf-card-evidence cf-card-evidence-' + evidenceKind : '') + (selected ? ' cf-card-selected' : '') + (dimmed ? ' cf-card-dim' : '')}
             style={{ '--cf-accent': accent, backgroundColor: tint }}
             data-sym={node.sym}
-            data-kind={isGroup ? 'group' : 'function'}
+            data-kind={isGroup ? 'group' : evidenceKind || 'function'}
             data-relation={data.role}
             title={title}
         >

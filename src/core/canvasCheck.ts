@@ -41,7 +41,7 @@ const HELP = `canvas-check — 校验 .cfiwv/groups.yaml（schema / 归属 / 边
   --root <dir>        要校验的工作区（读其 .cfiwv/groups.yaml；默认本插件仓库）
   --code <dir>        源码根：校验每个 file:line 的文件是否存在、行号是否越界（默认不开）
   --strict            把 warning 升成失败（只用于 CI；人工验收用默认模式）
-  --profile <name>    临时覆盖 groups.yaml 顶层的 profile（plugin/service/library/pipeline/monolith）
+  --profile <name>    临时覆盖 groups.yaml 顶层的 profile（plugin/service/library/pipeline/monolith/evidence/knowledge）
   --verify-lines      证据态 L0 缺定位则失败，逐行核对符号短名（需 --code，仍需人工复核定义和调用）
   --no-size           跳过源文件计数（用中档预算；大仓库加速）
   --tier <name>       显式指定规模档（small/medium/large；不计数）
@@ -478,7 +478,7 @@ function runCheck(opts: Option, outcome: CheckOutcome): number {
         // that touches a referenced file, and would deadlock `--strict --stamp`, since a
         // stale map could never be stamped. Keep it a warning in both modes.
         const promoted = STRICT
-            ? warningFindings.filter((finding) => !finding.code.startsWith('DRIFT-'))
+            ? warningFindings.filter((finding) => !finding.code.startsWith('DRIFT-') && !finding.code.startsWith('KNOWLEDGE-'))
             : [];
         const allTextErrors = [
             ...errorFindings.map(messageOf),
@@ -646,6 +646,31 @@ function runCheck(opts: Option, outcome: CheckOutcome): number {
         fail('GROUPS-EMPTY', 'groups.yaml 里没有 nodes / groups / edges / 知识卡（空文件或空图不能算校验通过）');
         return finish();
     }
+    // The authored knowledge model and the drawable CanvasModel are separate projections.
+    // Report both so a green knowledge check cannot be mistaken for visible L0 cards.
+    const canvasCounts: Record<string, { nodes: number; edges: number; groups: number; ungrouped: number }> = {};
+    try {
+        for (const level of [0, 1, 2]) {
+            const model = buildCanvasModel({
+                groups: doc.groups,
+                nodes: doc.nodes,
+                edges: doc.edges,
+                symbols: doc.symbols,
+                layout: {},
+                level,
+                bands: doc.bands,
+            });
+            canvasCounts[`level${level}`] = model.stats;
+        }
+    } catch (error) {
+        warn('CANVAS-MODEL-UNAVAILABLE', `无法构造 CanvasModel 统计：${error instanceof Error ? error.message : String(error)}`);
+    }
+    const canvasL0 = canvasCounts.level0;
+    if (knowledgeOnly && Array.isArray(concepts) && concepts.length > 0 && canvasL0 && canvasL0.nodes === 0) {
+        warn('KNOWLEDGE-CANVAS-EMPTY', '当前地图只有知识卡，CanvasModel L0 为 0 个节点；知识卡可在知识区查看，中央画布不会显示 L0 节点', {
+            fix: '使用现有 scene/views 组织证据视图，或显式加入 evidence/data/report/ref 节点；检查结果中的 counts.canvas 代表实际画布投影',
+        });
+    }
     // Build the id → line map now that the doc is known to be non-empty.
     try {
         buildLineMap(fs.readFileSync(groupsFile, 'utf8'), doc);
@@ -660,6 +685,8 @@ function runCheck(opts: Option, outcome: CheckOutcome): number {
             return undefined;
         }
     })();
+    const profileHint = (argProfile ?? (typeof rawDoc?.profile === 'string' ? rawDoc.profile : '')).trim();
+    const nonCodeProfile = profileHint === 'knowledge' || profileHint === 'evidence';
     // A design map is authored before the code: L0 evidence and one-owner completeness are
     // expected to be missing, and DESIGN-* rules take over the completeness checks.
     const DESIGN = isDesignMode(doc);
@@ -674,6 +701,8 @@ function runCheck(opts: Option, outcome: CheckOutcome): number {
         outcome.counts = {
             nodes: doc.nodes.length, groups: doc.groups.length, groupLevels, edges: doc.edges.length,
             bands: doc.bands?.length ?? 0, symbols: Object.keys(doc.symbols).length, includes: loaded.fragments.length,
+            knowledgeCards: Array.isArray(concepts) ? concepts.length : 0,
+            canvas: canvasCounts,
         };
     }
     for (const node of doc.nodes) {
@@ -1024,7 +1053,7 @@ function runCheck(opts: Option, outcome: CheckOutcome): number {
         Boolean(node.file && node.line && node.line > 0 && Number.isSafeInteger(node.line));
     const missingLocation = l0.nodes.filter(node => !hasLocation(node)).length;
     if (outcome.counts) outcome.counts.l0 = { nodes: l0.nodes.length, ungrouped: l0.stats.ungrouped, missingLocation };
-    if (!DESIGN && !knowledgeOnly) {
+    if (!DESIGN && !knowledgeOnly && !nonCodeProfile) {
         ok(`L0 ${l0.nodes.length} · 未分组 ${l0.stats.ungrouped} · 缺少源码定位 ${missingLocation}`);
         for (const node of l0.nodes) {
             if (!node.band && owner.has(node.sym)) {
@@ -1106,7 +1135,7 @@ function runCheck(opts: Option, outcome: CheckOutcome): number {
             }
         }
         for (const [band, count] of bandModuleCounts) {
-            if (count === 1) {
+            if (count === 1 && !nonCodeProfile) {
                 warn('BAND-AS-MODULE', `band "${band}" 只含 1 个模块（带是多模块的聚合；单模块带 = 没分层，回 S1 看依赖轴）`);
             }
         }
@@ -1134,7 +1163,7 @@ function runCheck(opts: Option, outcome: CheckOutcome): number {
         // A hint is advice, not a demand: an id that already has an alias needs no hint.
         const aliased = new Set(loadAliases(ROOT).table.values());
         for (const [id, count] of idOccurrences) {
-            if (count >= ALIAS_HINT_THRESHOLD && id.length >= ALIAS_HINT_MIN_LENGTH && !aliased.has(id)) {
+            if (!nonCodeProfile && count >= ALIAS_HINT_THRESHOLD && id.length >= ALIAS_HINT_MIN_LENGTH && !aliased.has(id)) {
                 warn('ALIAS-HINT', `${id.slice(0, 40)}… 出现 ${count} 次（≥${ALIAS_HINT_THRESHOLD}）且 id 较长（≥${ALIAS_HINT_MIN_LENGTH} 字符）；考虑用 aliases.yaml 定义短名 $xxx，跑 cfiwv map alias suggest --write`);
             }
         }
@@ -1143,7 +1172,7 @@ function runCheck(opts: Option, outcome: CheckOutcome): number {
     // --- drift detection: is the diagram still in sync with the code? ---------------
     // Only meaningful with --code (need a source tree to inspect). Advisory only: a stale
     // baseline is a warning, never a FAIL — unless --strict promotes warnings.
-    if (CODE && !knowledgeOnly) {
+    if (CODE && !knowledgeOnly && !nonCodeProfile) {
         const overview = collectDrift(doc, CODE);
         driftResults.push(...overview.results);
         const list = (files: string[]) => files.slice(0, 5).join(', ') + (files.length > 5 ? ` …and ${files.length - 5} more` : '');
@@ -1204,7 +1233,7 @@ function runCheck(opts: Option, outcome: CheckOutcome): number {
         }
     }
 
-    const PROFILES = ['plugin', 'service', 'library', 'pipeline', 'monolith'];
+    const PROFILES = ['plugin', 'service', 'library', 'pipeline', 'monolith', 'evidence', 'knowledge'];
     let profile = 'plugin';
     {
         // Profile only changes how the picture is read; --profile is an experiment override.
@@ -1253,7 +1282,7 @@ function runCheck(opts: Option, outcome: CheckOutcome): number {
             return usageError(`canvas-check: --tier must be small, medium, or large (got "${argTier}")`);
         }
         sourceFiles = null; // unknown
-    } else if (NO_SIZE || knowledgeOnly) {
+    } else if (NO_SIZE || knowledgeOnly || nonCodeProfile) {
         tier = TIERS[1]; // medium as default
         sourceFiles = null; // unknown
     } else if (scopePaths) {
@@ -1282,6 +1311,7 @@ function runCheck(opts: Option, outcome: CheckOutcome): number {
         ? `size ${tier.label}（${tier.id}，${sourceFiles} 源文件）`
         : `size ${tier.label}（${tier.id}，未计数）`;
     if (knowledgeOnly) ok('纯知识图 · 已检查知识卡、映射与关系，跳过代码预算');
+    else if (nonCodeProfile) ok(`profile ${profile} · 已检查对象、关系与视图，跳过代码图预算`);
     else ok(
         `${sizeText} · profile ${profile} · 预算 顶层组 ${rangeText('ROOTS')} / 构件 ${rangeText('LEAFGROUPS')} / 符号 ${rangeText('L0')} / 边 ${rangeText('EDGE')}`
         + ` · 每屏 ≤${tier.view} · 深度 ≤${tier.depth}${scopeText}`,
@@ -1292,7 +1322,7 @@ function runCheck(opts: Option, outcome: CheckOutcome): number {
     const budgetOverride = doc.budget_override ?? {};
     const OVERRIDE_KEYS = { ROOTS: 'roots', LEAFGROUPS: 'leafGroups', L0: 'l0', EDGE: 'edge' } as const;
     const budget = (rule: string, label: string, value: number, key: 'ROOTS' | 'LEAFGROUPS' | 'L0' | 'EDGE') => {
-        if (knowledgeOnly) return;
+        if (knowledgeOnly || nonCodeProfile) return;
         const [min, max] = knownRange(key);
         if (value < min || value > max) {
             // Check if budget_override suppresses this warning (actual equals declared).
@@ -1318,6 +1348,8 @@ function runCheck(opts: Option, outcome: CheckOutcome): number {
         // A design map existed before the code does: L0 anchors and function-level edges are
         // expected to be missing, so judging them against the evidence budget would be noise.
         ok('设计态：L0 节点/边预算不适用（证据层尚未接入）');
+    } else if (nonCodeProfile) {
+        ok('非代码 Profile：L0 节点/边使用证据策略，不套用代码规模预算');
     } else {
         budget('BUDGET-L0', '符号数', doc.nodes.length, 'L0');
         budget('BUDGET-EDGE', '边数', doc.edges.length, 'EDGE');
@@ -1363,7 +1395,7 @@ function runCheck(opts: Option, outcome: CheckOutcome): number {
     // A one-function component is usually a sign the split is too fine.
     for (const group of leafGroups) {
         const members = (group.members || []).filter((member) => !member.startsWith('group:'));
-        if (members.length < tier.component[0] || members.length > tier.component[1]) {
+        if (!nonCodeProfile && (members.length < tier.component[0] || members.length > tier.component[1])) {
             warn('COMPONENT-SIZE', `${group.id} 有 ${members.length} 个函数（${tier.label}档推荐 ${tier.component[0]}–${tier.component[1]}；单成员请写明理由）`);
         }
     }

@@ -51,9 +51,12 @@ cfiwv map node add <id> --root <target> --write
 
 ```bash
 cfiwv map check --root <target> --code <code> --verify-lines --json
+cfiwv root --root <target> --json
+cfiwv map model-dump --root <target> --level 0 --compact
 ```
 
 - 读取退出码、`summary`、`counts.l0` 和相关 `issues`。证据态交付应无错误，`ungrouped` 和 `missingLocation` 都为零。旧版无这两项时逐一核对所有实际 L0 节点的 L1、文件和正整数行号，不得用已核条目的通过率代替覆盖率。遇到问题先看 `where` 与 `fix`。只摘录异常及受影响对象。
+- 同时读取 `counts.canvas.level0`、`cfiwv root` 的 `root/groupsFile/mapHash` 和 `model-dump` 的 `stats`。`knowledgeCards` 数量不等于画布节点数量。若 L0 为零，必须说明当前内容只在知识区，或说明将通过现有 `scene`、`swimlane`、`views.yaml` 组织证据视图。除非用户明确要求新页面，不创建新的页面入口。
 - 行号验证只查该行是否含符号短名。实际打开新增或变更的定义，排除注释、调用点、重载混淆。复核跨模块边、关键方向和边界。手编 YAML 后用 `map schema` 排查拼写和结构。涉及分片、改名、删除或联动方案时再用 `map doctor` 查跨文件引用。已有问题和新增问题分开报告。
 - **完整交付**按[全流程](references/00-流程与产物.md)的 S0–S6 做范围、调查、分层、证据、独立复核、程序校验和交付。复核从源码反查，覆盖主链、跨层和高风险样本，不复述作者结论。没有独立审阅者就标明仅自检。结构、布局指标、实际渲染、视觉和播放分开说明。保留未确认项和未验证项。停止于本次请求的深度。
 
