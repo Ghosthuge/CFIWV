@@ -329,6 +329,7 @@ body {
 .cf-start { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; pointer-events:auto; margin-top:12px; }
 .cf-empty:has(.cf-start) { background:var(--cf-panel); width:min(80%,440px); }
 .cf-views { display:flex; gap:3px; align-items:center; flex:none; border-right:1px solid var(--cf-border); padding-right:8px; }
+.cf-topbar-workbench { flex:0 0 auto; border-color:rgba(74,163,255,.45); }
 .cf-work {
     color:var(--cf-fg); background:var(--cf-bg); padding:0; margin:auto;
     width:100vw; max-width:none; height:100vh; max-height:none;

@@ -11,3 +11,31 @@ views:
         - [group:mod-lang, group:mod-render, group:mod-facts]
         - [group:mod-host, group:mod-canvas, group:mod-cli]
         - [group:mod-host, group:mod-design, group:mod-cli]
+  - id: frame-open-canvas-l0-chain
+    title: 打开画布 · L0：一次打开画布命令
+    level: 0
+    kind: callflow
+    source: ai
+    role: perspective
+    nodes:
+      - function:src/extension.ts:activate
+      - method:src/canvasPanel.ts:CanvasPanel::show
+      - method:src/canvasPanel.ts:CanvasPanel::reload
+      - function:src/core/groups.ts:loadMapDoc
+      - method:src/canvasPanel.ts:CanvasPanel::post
+      - function:src/core/canvasModel.ts:buildCanvasModel
+      - function:media/canvas/bridge.js:onMessage
+    edges:
+      - - function:src/extension.ts:activate
+        - method:src/canvasPanel.ts:CanvasPanel::show
+      - - method:src/canvasPanel.ts:CanvasPanel::show
+        - method:src/canvasPanel.ts:CanvasPanel::reload
+      - - method:src/canvasPanel.ts:CanvasPanel::reload
+        - method:src/canvasPanel.ts:CanvasPanel::post
+      - - method:src/canvasPanel.ts:CanvasPanel::reload
+        - function:src/core/groups.ts:loadMapDoc
+      - - method:src/canvasPanel.ts:CanvasPanel::post
+        - function:src/core/canvasModel.ts:buildCanvasModel
+      - - method:src/canvasPanel.ts:CanvasPanel::post
+        - function:media/canvas/bridge.js:onMessage
+    note: activate 只注册命令、CodeLens 与地图诊断；不解析、不落盘

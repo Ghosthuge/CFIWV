@@ -333,6 +333,8 @@ const MAP_USAGE = [
     '            [--format dot|svg|mermaid|json] [--out FILE] [--refresh] [--json]',
     '  cfiwv map doctor [--root DIR] [--json]      # 跨文件 id 一致性（groups/layout/view/scenes）',
     '  cfiwv map refs --ref ID [--root DIR] [--json]    # 直接映射、反向引用与间接使用',
+    '  cfiwv map anchor --file FILE (--key KEY | --text TEXT) [--root DIR] [--json]',
+    '                     # 在文档/JSON/文本中定位可复用的证据行（只读）',
     '  cfiwv map facts [--root DIR] [--json] [--out FILE] [--check FILE]',
     '                     # 自动生成事实块（计数/分带/模块对/跨模块与模块内边）；--check 对比报告里的 facts 区块',
     '  cfiwv map overview [--root DIR] [--format mermaid|json] [--out FILE]',
@@ -2208,6 +2210,47 @@ async function cmdMapEvidence(root: string, args: ParsedArgs): Promise<number> {
     return 0;
 }
 
+/** Locate reusable textual evidence without guessing between repeated matches. */
+function cmdMapAnchor(root: string, args: ParsedArgs): number {
+    const fileArg = flag(args, 'file');
+    const key = flag(args, 'key');
+    const text = flag(args, 'text');
+    if (!fileArg || (!key && !text) || (key && text)) {
+        fail('usage: cfiwv map anchor --file FILE (--key KEY | --text TEXT) [--root DIR] [--json]');
+    }
+    const file = path.isAbsolute(fileArg) ? fileArg : path.resolve(root, fileArg);
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+        fail(`map anchor: 文件不存在或不是普通文件：${file}`);
+    }
+    const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+    const escaped = (key ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const matches = lines.flatMap((line, index) => {
+        const trimmed = line.trim();
+        const found = key
+            ? trimmed.includes(key)
+                || trimmed.includes(`'${key}'`)
+                || new RegExp(`(?:^|[\\s,])${escaped}\\s*:`).test(trimmed)
+                || new RegExp(`^#{1,6}\\s+${escaped}(?:\\s|$)`, 'i').test(trimmed)
+            : line.includes(text);
+        return found ? [{ line:index + 1, text:line }] : [];
+    });
+    const relative = path.relative(root, file) || path.basename(file);
+    if (has(args, 'json')) {
+        log(JSON.stringify({
+            schema:'cfiwv-anchor/1',
+            file:relative,
+            query:key ? { key } : { text },
+            matches,
+        }, null, 2));
+    } else if (matches.length) {
+        log(`cfiwv map anchor · ${relative} · ${matches.length} 个候选`);
+        for (const match of matches) log(`${relative}:${match.line}: ${match.text.trim()}`);
+    } else {
+        log(`cfiwv map anchor · ${relative} · 未找到「${key ?? text}」`);
+    }
+    return matches.length ? 0 : 1;
+}
+
 /**
  * Whether the bundled core checker understands `--json`.
  *
@@ -2409,6 +2452,9 @@ async function cmdMap(root: string, args: ParsedArgs): Promise<number> {
         } catch (e) {
             fail((e as Error).message);
         }
+    }
+    if (args.sub === 'anchor') {
+        return cmdMapAnchor(root, args);
     }
     if (args.sub === 'facts') { // 只读查询/概览工具
         return cmdMapFacts(root, args);

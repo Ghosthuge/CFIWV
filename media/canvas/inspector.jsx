@@ -823,7 +823,7 @@ function Overview({ model, selection }) {
     );
 }
 
-export default function Inspector({ model, selection, onEnter, onExplain, onWork, onCard, scenes, onScene }) {
+export default function Inspector({ model, selection, onEnter, onExplain, onWork, onCard, onDeepExplain, scenes, onScene }) {
     const nodes = (model && Array.isArray(model.nodes) && model.nodes) || [];
     const edges = (model && Array.isArray(model.edges) && model.edges) || [];
     const selectedNodes = nodes.filter((node) => selection.nodeIds.indexOf(node.sym) >= 0);
@@ -846,9 +846,17 @@ export default function Inspector({ model, selection, onEnter, onExplain, onWork
     const anchor = singleNode ? singleNode.sym : singleEdge ? singleEdge.id : null;
     const one = selection.nodeIds.length + selection.edgeIds.length === 1 && anchor;
     const manualCard = onWork && one ? onCard : null;
-    const cards = one ? model.workbench?.concepts.filter(c => singleEdge
-        ? c.refs.includes(singleEdge.from) && c.refs.includes(singleEdge.to)
-        : c.refs.includes(anchor)) || [] : [];
+    const cards = one ? model.workbench?.concepts.filter(c => {
+        const refs = Array.isArray(c.refs) ? c.refs : [];
+        if (!singleEdge) return refs.includes(anchor);
+        const edgeRef = 'edge:' + singleEdge.from + '->' + singleEdge.to;
+        return refs.includes(edgeRef) || (refs.includes(singleEdge.from) && refs.includes(singleEdge.to));
+    }) || [] : [];
+    const deepTarget = singleEdge
+        ? { kind:'edge', deep:true, anchor:singleEdge.from, to:singleEdge.to, edgeId:singleEdge.id }
+        : singleNode
+          ? { kind:'node', deep:true, anchor:singleNode.sym }
+          : null;
 
     const matches = one && onScene ? scenes.flatMap(scene => {
         const i = scene.steps.findIndex(step => singleEdge
@@ -872,7 +880,7 @@ export default function Inspector({ model, selection, onEnter, onExplain, onWork
             </div>
             <div className="cf-inspector-body">
                 {onWork && one && <section className="cf-card-links">
-                    <button className="cf-btn" data-action="selection-ask" onClick={() => onCard()}>问 AI　<kbd>Ctrl / ⌘ + Alt + U</kbd></button>
+                    <button className="cf-btn" data-action="selection-ask" onClick={() => (onDeepExplain && deepTarget ? onDeepExplain(deepTarget) : onCard())}>深入说明　<kbd>Ctrl / ⌘ + Alt + U</kbd></button>
                     {!!cards.length && <details key={anchor} open={cards.length<=3}>
                         <summary>{singleEdge ? '同时引用两端' : '相关知识卡'} · {cards.length}</summary>
                         {cards.map(c => <button key={c.id} className="cf-btn" onClick={() => onWork('library', 'concept:' + c.id)}>

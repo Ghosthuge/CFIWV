@@ -141,7 +141,7 @@ function sha256(file) {
     })();
     const subcommands = [...mapSource.matchAll(/if \(args\.sub === '([a-z0-9-]+)'\)/g)].map((match) => match[1]);
     assert.ok(subcommands.length >= 25, `expected the map dispatcher to have >= 25 subcommands, got ${subcommands.length}`);
-    for (const required of ['check', 'drift', 'export', 'import', 'doctor', 'schema', 'scaffold', 'evidence', 'rename', 'relocate', 'levels', 'node', 'symbol', 'group', 'edge', 'band', 'include', 'size-probe', 'diff', 'model-dump', 'bands-suggest', 'vocab-probe']) {
+    for (const required of ['check', 'drift', 'export', 'import', 'doctor', 'schema', 'scaffold', 'evidence', 'rename', 'relocate', 'levels', 'node', 'symbol', 'group', 'edge', 'band', 'include', 'size-probe', 'diff', 'model-dump', 'bands-suggest', 'vocab-probe', 'anchor']) {
         assert.ok(subcommands.includes(required), `dispatcher is missing ${required}: ${subcommands.join(', ')}`);
     }
 
@@ -164,7 +164,24 @@ function sha256(file) {
     assert.ok(usage.stdout.includes('skill install --dest DIR'), 'usage must show --dest as required for skill install');
 }
 
-// --- 2. map export --format json: the whole authored model, read-only ------------
+// --- 2. map anchor: enumerate evidence candidates without choosing duplicates --------
+{
+    const root = makeMap();
+    const evidence = path.join(root, 'data.json');
+    fs.writeFileSync(evidence, '{\n  "frames_total": 12,\n  "frames_total": 13\n}\n', 'utf8');
+    const json = runCli(['map', 'anchor', '--root', root, '--file', 'data.json', '--key', 'frames_total', '--json']);
+    assert.strictEqual(json.code, 0, json.stderr);
+    const report = JSON.parse(json.stdout);
+    assert.strictEqual(report.schema, 'cfiwv-anchor/1');
+    assert.deepStrictEqual(report.matches.map((item) => item.line), [2, 3]);
+    const text = runCli(['map', 'anchor', '--root', root, '--file', 'data.json', '--text', 'frames_total']);
+    assert.strictEqual(text.code, 0, text.stderr);
+    assert.ok(text.stdout.includes('data.json:2:'), text.stdout);
+    const missing = runCli(['map', 'anchor', '--root', root, '--file', 'data.json', '--key', 'missing_key']);
+    assert.strictEqual(missing.code, 1, 'missing evidence anchor should be a non-zero result');
+}
+
+// --- 3. map export --format json: the whole authored model, read-only ------------
 {
     const root = makeMap();
     const groupsFile = path.join(root, '.cfiwv', 'groups.yaml');

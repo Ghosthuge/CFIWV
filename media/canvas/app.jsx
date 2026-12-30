@@ -175,9 +175,35 @@ export default function App() {
     const [work, setWork] = useState(null);
     const [cardRequest, requestCard] = useState(null);
     const sceneFocus = useRef(null);
-    const startCard = useCallback((manual = false) => {
+    // One entry point for AI discussion. A target is optional so the existing keyboard
+    // shortcut keeps using the current selection, while context-menu actions can name the
+    // object that was clicked without relying on a prior selection event.
+    const startCard = useCallback((manualOrOptions = false) => {
         setScenePlayer(current => current && ({ ...current, playing:false }));
-        requestCard({ manual:manual === true });
+        const options = manualOrOptions && typeof manualOrOptions === 'object'
+            ? { ...manualOrOptions }
+            : { manual: manualOrOptions === true };
+        if (options.deep && !options.context) {
+            options.context = '请围绕当前对象做详细说明，覆盖职责、边界、关键路径、证据和未知项。只回答当前对象，不扩展整张图，也不要直接修改地图。';
+        }
+        const anchor = typeof options.anchor === 'string' ? options.anchor : '';
+        const kind = options.kind || 'node';
+        const edgeId = typeof options.edgeId === 'string' ? options.edgeId : '';
+        if (anchor) {
+            if (kind === 'edge') {
+                const id = edgeId || anchor;
+                selectedRef.current = new Set();
+                setSelection({ nodeIds: [], edgeIds: [id] });
+                setNodes(current => current.map(node => ({ ...node, selected: false })));
+                setEdges(current => current.map(edge => ({ ...edge, selected: edge.id === id })));
+            } else {
+                selectedRef.current = new Set([anchor]);
+                setSelection({ nodeIds: [anchor], edgeIds: [] });
+                setNodes(current => current.map(node => ({ ...node, selected: node.id === anchor })));
+                setEdges(current => current.map(edge => ({ ...edge, selected: false })));
+            }
+        }
+        requestCard({ ...options, manual: options.manual === true, requestId: Date.now() + Math.random() });
     }, []);
     const [nodes, setNodes] = useState([]);
     const [edges, setEdges] = useState([]);
@@ -835,7 +861,7 @@ export default function App() {
         const rect = element ? element.getBoundingClientRect() : { left: 0, top: 0, width: 800, height: 600 };
         // The menu lives inside the canvas pane, so translate viewport coordinates and keep it on screen.
         const left = Math.max(6, Math.min(event.clientX - rect.left, Math.max(6, rect.width - 200)));
-        const top = Math.max(6, Math.min(event.clientY - rect.top, Math.max(6, rect.height - 190)));
+        const top = Math.max(6, Math.min(event.clientY - rect.top, Math.max(6, rect.height - 240)));
         setCtxMenu({ ...menu, x: left, y: top });
     }, []);
 
@@ -852,6 +878,9 @@ export default function App() {
             if (!canvasNode) {
                 return;
             }
+            setNodes(current => current.map(item => ({ ...item, selected: item.id === canvasNode.sym })));
+            selectedRef.current = new Set([canvasNode.sym]);
+            setSelection({ nodeIds: [canvasNode.sym], edgeIds: [] });
             openCtxMenu(event, { kind: 'node', node: canvasNode });
         },
         [openCtxMenu],
@@ -884,7 +913,13 @@ export default function App() {
             if (!edge) {
                 return;
             }
-            openCtxMenu(event, { kind: 'edge', edge });
+            const source = edge.from || edge.data?.edge?.from || edge.source;
+            const target = edge.to || edge.data?.edge?.to || edge.target;
+            setEdges(current => current.map(item => ({ ...item, selected: item.id === edge.id })));
+            setNodes(current => current.map(item => ({ ...item, selected: false })));
+            selectedRef.current = new Set();
+            setSelection({ nodeIds: [], edgeIds: [edge.id] });
+            openCtxMenu(event, { kind: 'edge', edge: { ...edge, from:source, to:target } });
         },
         [openCtxMenu],
     );
@@ -2099,7 +2134,21 @@ export default function App() {
                                     >
                                         {ctxMenu.node && ctxMenu.node.kind === 'group' ? '进入组' : '打开代码'}
                                     </button>
-                                    <div className="cf-ctx-sep" role="separator" />
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        className="cf-ctx-item"
+                                        disabled={!model?.workbench || !ctxMenu.node || ctxMenu.node.stub || !ctxMenu.node.sym}
+                                        onClick={() => {
+                                            const picked = ctxMenu.node;
+                                            closeCtxMenu();
+                                            if (picked && picked.sym && !picked.stub) {
+                                                startCard({ manual:false, deep:true, kind:'node', anchor:picked.sym });
+                                            }
+                                        }}
+                                    >
+                                        深入说明
+                                    </button>
                                     <div className="cf-ctx-sep" role="separator" />
                                     <button
                                         type="button"
@@ -2117,20 +2166,45 @@ export default function App() {
                                     </button>
                                 </>
                             ) : (
-                                <button
-                                    type="button"
-                                    role="menuitem"
-                                    className="cf-ctx-item cf-ctx-danger"
-                                    onClick={() => {
-                                        const edgeId = ctxMenu.edge ? ctxMenu.edge.id : '';
-                                        closeCtxMenu();
-                                        if (edgeId) {
-                                            removeFromCanvas([], [edgeId]);
-                                        }
-                                    }}
-                                >
-                                    删除这条边
-                                </button>
+                                <>
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        className="cf-ctx-item"
+                                        disabled={!model?.workbench || !ctxMenu.edge || !ctxMenu.edge.from || !ctxMenu.edge.to}
+                                        onClick={() => {
+                                            const picked = ctxMenu.edge;
+                                            closeCtxMenu();
+                                            if (picked && picked.from && picked.to) {
+                                                startCard({
+                                                    manual:false,
+                                                    deep:true,
+                                                    kind:'edge',
+                                                    anchor:picked.from,
+                                                    to:picked.to,
+                                                    edgeId:picked.id,
+                                                });
+                                            }
+                                        }}
+                                    >
+                                        深入说明
+                                    </button>
+                                    <div className="cf-ctx-sep" role="separator" />
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        className="cf-ctx-item cf-ctx-danger"
+                                        onClick={() => {
+                                            const edgeId = ctxMenu.edge ? ctxMenu.edge.id : '';
+                                            closeCtxMenu();
+                                            if (edgeId) {
+                                                removeFromCanvas([], [edgeId]);
+                                            }
+                                        }}
+                                    >
+                                        删除这条边
+                                    </button>
+                                </>
                             )}
                         </div>
                     ) : null}
@@ -2230,6 +2304,7 @@ export default function App() {
                                 scenes={sceneList}
                                 onScene={!scenePlayer && !composer.draft ? beginScene : null}
                                 onCard={startCard}
+                                onDeepExplain={(target) => startCard(target)}
                                 onWork={model?.workbench ? openWork : null}
                                 model={model}
                                 selection={selection}

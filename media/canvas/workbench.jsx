@@ -469,6 +469,15 @@ export default function Workbench({ data, views, architectureObjects, architectu
         if (seenCard.current === cardRequest) return;
         seenCard.current = cardRequest;
         if (resumeDraft()) return;
+        // A context-menu or inspector request can carry its own target. Resolve it before
+        // the ordinary selection path so a right-click never explains a stale selection.
+        if (cardRequest && cardRequest.anchor) {
+            const edge = cardRequest.edgeId
+                ? edges.find(item => item.id === cardRequest.edgeId)
+                : edges.find(item => item.from === cardRequest.anchor && item.to === cardRequest.to);
+            if (cardRequest.manual) return addCard(cardRequest.anchor, edge);
+            return ask(cardRequest.anchor, undefined, cardRequest.context || '', edge);
+        }
         if (request) {
             const focus = ['library','map','read'].includes(tab) ? cardFocus.current : null;
             if (tab === 'plan') {

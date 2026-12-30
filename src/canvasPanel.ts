@@ -560,12 +560,17 @@ export class CanvasPanel implements vscode.Disposable {
         if (typeof vscode.workspace.createFileSystemWatcher !== 'function') return;
         const patterns = [
             '.cfiwv/groups.yaml',
+            '.cfiwv/groups.yml',
             '.cfiwv/maps/**/*.yaml',
+            '.cfiwv/maps/**/*.yml',
             '.cfiwv/layout.json',
             '.cfiwv/view.json',
             '.cfiwv/views.yaml',
+            '.cfiwv/views.yml',
             '.cfiwv/scenes.yaml',
+            '.cfiwv/scenes.yml',
             '.cfiwv/architectures.yaml',
+            '.cfiwv/architectures.yml',
         ];
         for (const pattern of patterns) {
             // Pass an absolute glob string instead of constructing RelativePattern directly.

@@ -28,10 +28,20 @@ export default function TopBar({ onWork, model, architectures, activeScope, onSc
 
     return (
         <header className="cf-topbar">
-            {onWork && <GraphNav current="canvas" change={id => id !== 'canvas' && onWork(id)} />}
+            {onWork && (
+                <button
+                    type="button"
+                    className="cf-tab cf-topbar-workbench"
+                    data-action="workbench"
+                    title="打开工作台。架构、知识库和函数路径在工作台内部切换"
+                    onClick={() => onWork('map')}
+                >
+                    工作台
+                </button>
+            )}
             {Array.isArray(architectures) && architectures.length > 0 && onScope ? (
                 <label className="cf-authored-view-picker" title="切换架构范围，范围决定可见的架构图与任务视图">
-                    <span>范围</span>
+                    <span>架构</span>
                     <select aria-label="切换架构范围" value={activeScope || ''} onChange={event => onScope(event.target.value)}>
                         {architectures.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
                     </select>
@@ -83,7 +93,7 @@ export default function TopBar({ onWork, model, architectures, activeScope, onSc
 
             {Array.isArray(authoredViews) && authoredViews.length > 0 && onOpenAuthoredView ? (
                 <label className="cf-authored-view-picker" title="切换已保存的架构图或任务视图">
-                    <span>图</span>
+                    <span>视图</span>
                     <select aria-label="切换架构图或任务视图" value={activeViewId || ''}
                         onChange={(event) => onOpenAuthoredView(event.target.value)}>
                         <option value="" disabled>选择图</option>
