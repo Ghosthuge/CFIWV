@@ -4,6 +4,7 @@ scenes:
     title: 打开画布
     subtitle: 命令注册 → 面板重读 → 建模 → 投递 webview；宿主只递模型
     interval: 4
+    views: [architecture, frame-open-canvas-l0-chain]
     frames:
       - id: l0-chain
         title: L0：一次打开画布命令

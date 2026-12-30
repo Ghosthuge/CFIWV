@@ -20,32 +20,32 @@ symbols:
     file: src/mapDiagnostics.ts
     label: "地图诊断"
     note: "在扩展宿主校验 .cfiwv YAML 并写 Problems；异常只保留上个结果，不拖垮扩展"
-    line: 15
+    line: 16
   method:src/canvasPanel.ts:CanvasPanel::show:
     file: src/canvasPanel.ts
     label: "打开画布"
     note: "无工作区根提示退出；已有面板则 reveal+reload，否则创建 webview 并重读"
-    line: 232
+    line: 241
   method:src/canvasPanel.ts:CanvasPanel::reload:
     file: src/canvasPanel.ts
     label: "重读画布"
     note: "读合并图/视图/坐标并投递模型；YAML 坏保留错误，读不到退空画布但不静默"
-    line: 385
+    line: 409
   method:src/canvasPanel.ts:CanvasPanel::post:
     file: src/canvasPanel.ts
     label: "投递模型"
     note: "取当前层模型并 postMessage 给 webview；没有面板时直接返回"
-    line: 1029
+    line: 1159
   method:src/canvasPanel.ts:CanvasPanel::onMessage:
     file: src/canvasPanel.ts
     label: "报文分发"
     note: "分发 webview 报文到建组/写盘/解释/选区；写盘失败回传错误，不乱改数据"
-    line: 1060
+    line: 1191
   method:src/canvasPanel.ts:CanvasPanel::attachFromEditor:
     file: src/canvasPanel.ts
     label: "接入光标函数"
     note: "代码优先跟随定义，再定位所在函数。文档从当前选区或段落提取待审卡片"
-    line: 280
+    line: 304
   function:src/lang/registry.ts:forDocument:
     file: src/lang/registry.ts
     label: "按文档选适配器"
@@ -110,17 +110,17 @@ symbols:
     file: src/core/groups.ts
     label: "读合并画布真源"
     note: "读主文件并深度优先合并 maps/*.yaml；缺失/环/重复 id 进 errors，不静默覆盖"
-    line: 1250
+    line: 1256
   function:src/core/groups.ts:saveGroups:
     file: src/core/groups.ts
     label: "原子写分组"
     note: "tmp+rename 写回 groups.yaml 并保留未知字段；写失败抛 MapWriteError"
-    line: 490
+    line: 496
   function:src/core/canvasModel.ts:buildCanvasModel:
     file: src/core/canvasModel.ts
     label: "构建画布模型"
     note: "纯函数把真源+坐标+层级折成 CanvasModel（节点/聚合边/面包屑）；不读写盘"
-    line: 816
+    line: 829
   function:src/core/lift.ts:buildLiftIndex:
     file: src/core/lift.ts
     label: "建跨层索引"
@@ -140,7 +140,7 @@ symbols:
     file: src/core/views.ts
     label: "校验图定义"
     note: "校验 views.yaml 的同层节点引用与边；非法定义报错，不进入渲染"
-    line: 263
+    line: 278
   function:src/core/viewProject.ts:projectView:
     file: src/core/viewProject.ts
     label: "投影一张图"
@@ -245,52 +245,52 @@ symbols:
     file: cli/cfiwv.ts
     label: "CLI 入口"
     note: "解析 argv 分派 index/map/explain/skill/context 等命令；未知命令 exit 2"
-    line: 3999
+    line: 4399
   function:cli/cfiwv.ts:cmdMap:
     file: cli/cfiwv.ts
     label: "map 子命令分派"
     note: "分派 map 的 doctor/schema/CRUD/scaffold/check/drift 与 W/I/F/C 投影；W/I 读分组、F/C 走 IR，拒绝时 exit 2"
-    line: 2261
+    line: 2416
   function:cli/cfiwv.ts:cmdMapCheck:
     file: cli/cfiwv.ts
     label: "结构校验命令"
     note: "把参数还原成 runCanvasCheck 的 argv 并跑结构门禁；结果原样返回"
-    line: 2116
+    line: 2271
   function:cli/cfiwv.ts:cmdExplain:
     file: cli/cfiwv.ts
     label: "解释命令"
     note: "explain 的 anchor/search/verify 三种模式；缺锚点或校验失败返回非 0"
-    line: 3661
+    line: 3928
   function:cli/cfiwv.ts:cmdMapScaffold:
     file: cli/cfiwv.ts
     label: "节点起草命令"
     note: "从 IR 规划并（--write 时）写回节点与符号；默认 dry-run 展示计划"
-    line: 2017
+    line: 2131
   function:cli/cfiwv.ts:cmdCodeMap:
     file: cli/cfiwv.ts
     label: "目录映射命令"
     note: "校验 code-map 或按计划 scaffold 目录/骨架；不合法不写，默认 dry-run"
-    line: 3414
+    line: 3572
   function:cli/cfiwv.ts:cmdArch:
     file: cli/cfiwv.ts
     label: "架构文档命令"
     note: "生成/检查 docs/arch；arch scaffold 转交 codemap；--check 有生成物漂移时 exit 1（模板缺失只提示）"
-    line: 3458
+    line: 3725
   function:cli/cfiwv.ts:cmdSkill:
     file: cli/cfiwv.ts
     label: "技能管理命令"
     note: "列出/安装/校验 skills；冲突或漂移返回 1 并列出差异"
-    line: 3834
+    line: 4101
   function:cli/cfiwv.ts:cmdContext:
     file: cli/cfiwv.ts
     label: "上下文命令"
     note: "读选区或显式 sym/edge 输出 node/edge 上下文 JSON；不在图上 exit 2"
-    line: 3930
+    line: 4197
   function:src/core/skills.ts:installSkills:
     file: src/core/skills.ts
     label: "安装技能副本"
     note: "把技能从 checkout 复制到目标目录；冲突不覆盖，汇总 installed/skipped/conflicts"
-    line: 240
+    line: 221
   function:src/mcp/nodeContext.ts:buildNodeContext:
     file: src/mcp/nodeContext.ts
     label: "生成节点上下文"
@@ -624,14 +624,14 @@ knowledge:
     - id: reload
       title: 编辑器刷新
       description: 画布重读主文件及分片，用合并结果更新显示。
-      source: src/canvasPanel.ts:385-404
+      source: src/canvasPanel.ts:409-474
       refs: ['method:src/canvasPanel.ts:CanvasPanel::reload', 'function:src/core/groups.ts:loadMapDoc']
       x: 24
       y: 20
     - id: verify
       title: 检查跨文件引用
       description: 检查器读取同一份合并结果，报告失效引用和组合错误。
-      source: src/core/mapDoctor.ts:157-181
+      source: src/core/mapDoctor.ts:157-342
       refs: ['function:src/core/mapDoctor.ts:doctorMap', 'function:src/core/groups.ts:loadMapDoc']
       x: 320
       y: 20

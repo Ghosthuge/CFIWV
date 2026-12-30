@@ -35,6 +35,20 @@ CFIWV 不是一个程序，而是**两个入口共用一套 core**：
 
 职责、每个 L1/L2 的 `description`、59 个 L0 的 `label/note/file/line` 以 `.cfiwv/groups.yaml` 为准。
 
+## 能力范围与架构对象
+
+`.cfiwv/architectures.yaml` 在 `cfiwv` 范围内声明 5 个能力对象。它们不复制 L0，只通过 membership 复用现有构件、函数和分组；规则见 [architectures.md](architectures.md)。
+
+| 对象 | 职责 | 主要映射 |
+|---|---|---|
+| `cfiwv.fact-model` | 代码事实与画布模型 | `mod-facts`、`mod-canvas`、`loadMapDoc`、`buildCanvasModel` |
+| `cfiwv.design-gates` | 设计态与校验门禁 | `mod-design`、`g-design-build`、`g-design-verify`、`runCanvasCheck` |
+| `cfiwv.workbench` | 画布工作台与 AI 深入说明 | `mod-host`、`mod-render`、`g-host-panel`、`g-render-panels`、`g-scene-views` |
+| `cfiwv.arch-scope` | 架构范围、增量扩展与会话恢复 | `g-scene-views`、`validateViews`、`g-cli-authoring`、`g-agent` |
+| `cfiwv.agent-interface` | 无头 CLI 与 Agent 接口 | `mod-cli`、`g-cli-query`、`g-cli-authoring`、`g-agent`、`main`、`cmdContext` |
+
+关系使用 `depends_on`、`runtime_flow` 和 `evidence`。范围与视图的绑定：`architecture` 是 `role: architecture`、`scope: cfiwv` 的总览图；`frame-open-canvas-l0-chain` 是带 `basis: architecture` 的 L0 视角；`open-canvas` 场景通过 `views` 引用这两张图。
+
 ## 四条运行链
 
 1. **接入一个函数**：`activate` 注册命令/CodeLens/诊断 → `attachFromEditor` 解析光标（先经语言适配器解析定义，再退回当前函数）→ `attachFocus` 追加节点/注解 → 画布 `show`/`reload`。
@@ -53,8 +67,9 @@ CFIWV 不是一个程序，而是**两个入口共用一套 core**：
 
 ## 范围与验证
 
-- 图聚焦核心运行时与 CLI 入口/契约；协作台与 requirements 功能（`src/core/workbench.ts`、`workbench.jsx`、`requirements.ts` 等）见 [workbench.md](workbench.md)，不逐个列为 L0。
+- 代码事实图聚焦核心运行时与 CLI 入口/契约；协作台与 requirements 功能（`src/core/workbench.ts`、`workbench.jsx`、`requirements.ts` 等）见 [workbench.md](workbench.md)，不逐个列为 L0；跨模块能力与增量扩展由 [`.cfiwv/architectures.yaml`](../.cfiwv/architectures.yaml) 的 5 个对象表达。
 - `cfiwv map check --root . --code . --verify-lines`：`verify-lines 59/59`、`canvas map OK`（仅 `DRIFT-UNSTAMPED`；树干净后按需 `--stamp`）。
-- `cfiwv map facts --root . --check docs/architecture.md`：通过。
+- `cfiwv architecture check --root . --json`：5 个对象 / 23 条 membership / 6 条关系，0 issue；`cfiwv view check --root .` 0 warning，`cfiwv scene verify --root .` 7 scene valid。
+- `cfiwv map facts --root . --check docs/architecture.md`、`.cfiwv/facts.md`、`.cfiwv/investigation.md`：通过。
 - 全量测试：`node test/run.js` 的非浏览器用例通过；浏览器冒烟依赖本机 Edge/Chrome 与 WSL→Windows node 互操作，环境不满足时单独报告。
 - `npm run typecheck`：通过。

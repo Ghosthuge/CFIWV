@@ -1,11 +1,133 @@
 schema: cfiwv-architectures/1
-# Scopes are semantic contexts. Objects and memberships may be added incrementally.
 scopes:
   - id: cfiwv
     title: CFIWV 项目
     kind: system
     status: partial
     description: 当前仓库的代码地图与人机协作工作台
-objects: []
-memberships: []
-relations: []
+objects:
+  - id: cfiwv.fact-model
+    title: 代码事实与画布模型
+    scope: cfiwv
+    kind: subsystem
+    status: partial
+    description: 从源码与资产生成分层事实地图，并以 groups.yaml 作为唯一真源，供画布、视图和 CLI 复用。
+  - id: cfiwv.design-gates
+    title: 设计态与校验门禁
+    scope: cfiwv
+    kind: subsystem
+    status: partial
+    description: 用目录映射、骨架与架构文档承接设计态，再用 schema、结构、行号和 facts 检查约束证据态。
+  - id: cfiwv.workbench
+    title: 画布工作台与 AI 深入说明
+    scope: cfiwv
+    kind: subsystem
+    status: partial
+    description: 在画布和看架构工作台中查看分层图、范围对象与视图，并把当前对象和局部上下文交给 AI 深入说明。
+  - id: cfiwv.arch-scope
+    title: 架构范围、增量扩展与会话恢复
+    scope: cfiwv
+    kind: subsystem
+    status: partial
+    description: architectures.yaml 提供语义范围与抽象对象；增量提案和本地 AI 会话支持分步扩展、暂停与恢复。
+  - id: cfiwv.agent-interface
+    title: 无头 CLI 与 Agent 接口
+    scope: cfiwv
+    kind: subsystem
+    status: partial
+    description: 同一套 core 通过 CLI 暴露根定位、证据锚点、校验、局部导出和 Agent 上下文，供 CI 与 agent 无头使用。
+memberships:
+  - object: cfiwv.fact-model
+    ref: group:mod-facts
+    role: implementation
+  - object: cfiwv.fact-model
+    ref: group:mod-canvas
+    role: implementation
+  - object: cfiwv.fact-model
+    ref: function:src/core/groups.ts:loadMapDoc
+    role: entry
+  - object: cfiwv.fact-model
+    ref: function:src/core/canvasModel.ts:buildCanvasModel
+    role: projection
+  - object: cfiwv.design-gates
+    ref: group:mod-design
+    role: implementation
+  - object: cfiwv.design-gates
+    ref: group:g-design-build
+    role: authoring
+  - object: cfiwv.design-gates
+    ref: group:g-design-verify
+    role: gate
+  - object: cfiwv.design-gates
+    ref: function:src/core/canvasCheck.ts:runCanvasCheck
+    role: gate
+  - object: cfiwv.workbench
+    ref: group:mod-host
+    role: implementation
+  - object: cfiwv.workbench
+    ref: group:mod-render
+    role: implementation
+  - object: cfiwv.workbench
+    ref: group:g-host-panel
+    role: host-panel
+  - object: cfiwv.workbench
+    ref: group:g-render-panels
+    role: webview
+  - object: cfiwv.workbench
+    ref: group:g-scene-views
+    role: views
+  - object: cfiwv.arch-scope
+    ref: group:g-scene-views
+    role: views
+  - object: cfiwv.arch-scope
+    ref: function:src/core/views.ts:validateViews
+    role: scope-check
+  - object: cfiwv.arch-scope
+    ref: group:g-cli-authoring
+    role: interface
+  - object: cfiwv.arch-scope
+    ref: group:g-agent
+    role: recovery
+  - object: cfiwv.agent-interface
+    ref: group:mod-cli
+    role: implementation
+  - object: cfiwv.agent-interface
+    ref: group:g-cli-query
+    role: query
+  - object: cfiwv.agent-interface
+    ref: group:g-cli-authoring
+    role: authoring
+  - object: cfiwv.agent-interface
+    ref: group:g-agent
+    role: context
+  - object: cfiwv.agent-interface
+    ref: function:cli/cfiwv.ts:main
+    role: entry
+  - object: cfiwv.agent-interface
+    ref: function:cli/cfiwv.ts:cmdContext
+    role: context
+relations:
+  - from: cfiwv.design-gates
+    to: cfiwv.fact-model
+    kind: evidence
+    label: 校验门禁提供结构与行号证据
+  - from: cfiwv.workbench
+    to: cfiwv.fact-model
+    kind: depends_on
+    label: 读取合并图与分层模型
+  - from: cfiwv.arch-scope
+    to: cfiwv.fact-model
+    kind: depends_on
+    label: 范围视图复用事实节点
+  - from: cfiwv.arch-scope
+    to: cfiwv.workbench
+    kind: runtime_flow
+    label: 范围与视图驱动工作台
+  - from: cfiwv.agent-interface
+    to: cfiwv.fact-model
+    kind: depends_on
+    label: 无头查询与校验复用核心
+  - from: cfiwv.agent-interface
+    to: cfiwv.arch-scope
+    kind: runtime_flow
+    label: 执行增量扩展与会话恢复
