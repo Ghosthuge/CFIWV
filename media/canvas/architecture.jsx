@@ -88,6 +88,8 @@ function Diagram({ index, bands, grid, active, pair, highlight, pick, open, choo
                 {index.modules.map((m) => {
                     const box = boxes.get(m.sym),
                         b = bands.findIndex((item) => item.id === m.band);
+                    const description = index.groups.get(m.sym)?.description;
+                    const purpose = description?.trim().split(/[。；\n]/, 1)[0];
                     const children =
                         index.groups
                             .get(m.sym)
@@ -110,16 +112,18 @@ function Diagram({ index, bands, grid, active, pair, highlight, pick, open, choo
                             data-muted={!!selected.size && !neighbors.has(m.sym)}
                             onClick={() => pick(m.sym)}
                             onDoubleClick={() => open(m.sym)}
-                            title={[m.title, index.groups.get(m.sym)?.description, ...children].filter(Boolean).join('\n')}
+                            title={[m.title, description, ...children].filter(Boolean).join('\n')}
                         >
                             <small>{bands[b]?.title || '未分区'}</small>
                             <strong>{m.title}</strong>
                             {tall ? (
                                 children.slice(0, 3).map((c, i) => <span key={i}>{c}</span>)
+                            ) : purpose ? (
+                                <span className="arch-purpose">{purpose}</span>
                             ) : (
                                 <span>
                                     {children.length ? children.length + ' 个构件' : '待展开'}
-                                    {m.l0 ? ' · ' + m.l0 + ' 个函数' : ''}
+                                    {m.l0 ? ' · ' + m.l0 + ' 个对象' : ''}
                                 </span>
                             )}
                         </button>
@@ -176,7 +180,7 @@ function Components({ index, unit, current, choose, navigate }) {
     );
 }
 
-function AbstractObjects({ objects, memberships, relations, navigate }) {
+function AbstractObjects({ objects, memberships, relations, navigate, name }) {
     const [activeId, setActiveId] = useState(objects[0]?.id || '');
     useEffect(() => {
         if (!objects.some(item => item.id === activeId)) setActiveId(objects[0]?.id || '');
@@ -187,11 +191,8 @@ function AbstractObjects({ objects, memberships, relations, navigate }) {
     const related = relations.filter(item => item.from === active.id || item.to === active.id);
     const names = new Map(objects.map(item => [item.id, item.title]));
     return (
-        <section className="wk-box wk-stack cf-abstract-objects" aria-label="抽象对象">
-            <div className="wk-row">
-                <b>抽象对象</b>
-                <small>{objects.length} 个 · 可跨对象复用节点</small>
-            </div>
+        <details className="cf-abstract-objects">
+            <summary>抽象对象与映射 · {objects.length}</summary>
             <div className="wk-row">
                 {objects.map(item => (
                     <button key={item.id} aria-pressed={item.id === active.id} onClick={() => setActiveId(item.id)}>
@@ -200,20 +201,20 @@ function AbstractObjects({ objects, memberships, relations, navigate }) {
                 ))}
             </div>
             <div className="wk-row">
-                <small>{active.kind} · {active.id}</small>
-                {active.status && <span className="wk-badge">{active.status}</span>}
+                <strong title={active.id}>{active.title}</strong>
+                {active.status && <span className="wk-badge">{{proposed:'提议', partial:'部分核对', verified:'已核对'}[active.status]}</span>}
             </div>
             {active.description && <p>{active.description}</p>}
-            <div className="wk-stack">
+            <div className="wk-row">
                 <small>映射节点 · {members.length}</small>
                 {members.length ? members.map((item, index) => (
-                    <button key={item.object + ':' + item.ref + ':' + index} onClick={() => navigate(item.ref)}>
-                        {item.ref}{item.role ? ' · ' + item.role : ''} ↗
+                    <button key={item.object + ':' + item.ref + ':' + index} title={item.ref} onClick={() => navigate(item.ref)}>
+                        {name(item.ref)}{item.role ? ' · ' + item.role : ''} ↗
                     </button>
-                )) : <small>尚未映射代码节点</small>}
+                )) : <small>尚未映射节点</small>}
             </div>
             {related.length > 0 && (
-                <div className="wk-stack">
+                <div className="wk-row">
                     <small>抽象关系</small>
                     {related.map((item, index) => {
                         const other = item.from === active.id ? item.to : item.from;
@@ -223,7 +224,7 @@ function AbstractObjects({ objects, memberships, relations, navigate }) {
                     })}
                 </div>
             )}
-        </section>
+        </details>
     );
 }
 
@@ -364,7 +365,7 @@ export default function Architecture({ data, views, scenes, selected, select, na
                 )}
             </div>
             <p>{view?.note || data.framework.summary}</p>
-            <AbstractObjects objects={abstractObjects} memberships={abstractMemberships} relations={abstractRelations} navigate={navigate} />
+            <AbstractObjects name={name} objects={abstractObjects} memberships={abstractMemberships} relations={abstractRelations} navigate={navigate} />
             <Diagram
                 {...{ index, active, pair, highlight, pick, open, position }}
                 bands={data.framework.bands}

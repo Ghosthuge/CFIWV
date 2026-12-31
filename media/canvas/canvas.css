@@ -76,6 +76,8 @@
 }
 .react-flow .react-flow__edges {
     position: absolute;
+    /* Keep elevated/selected wires below the draggable partition titles. */
+    z-index: 0;
 }
 .react-flow .react-flow__edges svg {
     overflow: visible;
@@ -348,7 +350,12 @@ body {
 .wk-card-pane .wk-row button { white-space:normal; overflow-wrap:anywhere; }
 .cf-card-links { display:grid; gap:8px; padding-bottom:10px; border-bottom:1px solid var(--cf-border); }
 .cf-card-links kbd { color:var(--cf-fg-dim); font-size:11px; }
-.cf-card-links summary { cursor:pointer; }
+.cf-card-links summary, .cf-links summary { cursor:pointer; }
+.cf-links { line-height:1.6; overflow-wrap:anywhere; }
+.cf-links > div { margin:6px 0; padding-block:5px; border-bottom:1px solid var(--cf-border); }
+.cf-links button { color:var(--cf-accent); background:none; padding:0; border:0; cursor:pointer; overflow-wrap:anywhere; }
+.cf-links button:hover { text-decoration:underline; }
+.cf-links small { display:block; color:var(--cf-fg-dim); }
 .cf-card-links details button { display:block; width:100%; margin-top:5px; text-align:left; overflow-wrap:anywhere; white-space:normal; }
 @media (max-width:850px) {
     .wk-content:has(.wk-card-pane) main { display:none; }
@@ -1410,6 +1417,7 @@ body {
 .cf-canvas[data-detail=overview] :is(.cf-card-sub, .cf-card-status, .cf-band-area-count),
 .cf-canvas[data-detail=compact] .cf-edge-label-dim { display: none; }
 .cf-canvas[data-detail=compact] .cf-card-label { font-size: 15px; line-height: 20px; }
+.cf-canvas[data-detail=compact] .cf-card-sub { font-size: 13px; line-height: 17px; }
 .cf-canvas[data-detail=overview] .cf-band-area-title { font-size: 20px; }
 .cf-canvas[data-detail=overview] .cf-card-label {
     font-size: 19px;
@@ -1433,9 +1441,7 @@ body {
     color: var(--relation);
     font-weight: 600;
 }
-/* An inert aggregate may cross a clickable band header. */
-.react-flow__edge.cf-edge-bundle:not(.selectable) { pointer-events: none; }
-.cf-edge-muted { opacity: 0.25; }
+.cf-edge-muted { opacity: 0.38; }
 .cf-edge-muted:hover { opacity: 0.8; }
 .cf-edge-label.cf-edge-label-related { color: #ffe6aa; border-color: #c39a40; }
 .cf-direction { stroke: #fffbe5; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 9 39; }
@@ -1453,7 +1459,7 @@ body {
 }
 
 .cf-card-dim {
-    opacity: 0.24;
+    opacity: 0.38;
 }
 .cf-btn-on {
     border-color: #4f9cf9;
@@ -1969,74 +1975,6 @@ body {
 }
 
 
-/* L3 whole view: module column cards (整体 → 模块 → 构件). */
-.cf-module {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    height: 100%;
-    border: 1px solid #33405a;
-    border-top: 3px solid var(--cf-accent, #4f9cf9);
-    border-radius: 10px;
-    background: #151b26;
-    color: #c9d4e3;
-    overflow: hidden;
-    box-sizing: border-box;
-}
-.cf-module-selected {
-    border-color: #4f9cf9;
-    box-shadow: 0 0 0 1px #4f9cf9;
-}
-.cf-module-dim { opacity: 0.24; }
-.cf-module-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 8px 12px 6px;
-    border-bottom: 1px solid #2a3444;
-}
-.cf-module-title { font-size: 13px; font-weight: 600; }
-.cf-module-total { font-size: 11px; color: #7f8ea8; }
-.cf-module-desc {
-    padding: 6px 12px;
-    color: #8fa3c0;
-    font-size: 11px;
-    line-height: 1.4;
-}
-.cf-module-components {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    padding: 6px 10px;
-    overflow: auto;
-}
-.cf-module-component {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 3px 8px;
-    border: 1px solid #2a3444;
-    border-radius: 6px;
-    background: #1a2230;
-    font-size: 11px;
-}
-.cf-module-component-title {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.cf-module-component-count { color: #7f8ea8; }
-.cf-module-empty { color: #7f8ea8; font-size: 11px; padding: 4px 8px; }
-.cf-module-foot {
-    padding: 4px 12px;
-    border-top: 1px solid #2a3444;
-    color: #7f8ea8;
-    font-size: 10px;
-}
-
-
 /* --- step projection (viewProject -> Mermaid, rendered by the host) ----------------- */
 .cf-scene-project {
     display: flex;
@@ -2514,6 +2452,9 @@ body.cf-dock-dragging * { cursor: row-resize !important; }
 
 /* Project architecture. A fixed grid keeps the same module under the pointer
    when a relation or step is selected. Narrow editor columns scroll locally. */
+.cf-abstract-objects summary { color:var(--cf-fg-dim); font-size:12px; width:fit-content; }
+.cf-abstract-objects summary:is(:hover,:focus-visible) { color:var(--cf-accent); }
+.cf-abstract-objects[open] > :not(summary) { margin-top:8px; }
 .arch-scroll {
     flex:none; border-block:1px solid var(--cf-border); overflow:auto;
     max-height:max(240px,calc(100vh - 250px));
@@ -2551,6 +2492,7 @@ body.cf-dock-dragging * { cursor: row-resize !important; }
 }
 .arch-module strong { flex-shrink:0; font-size:15px; line-height:1.35; }
 .arch-module span { font-size:12px; color:var(--cf-fg-dim); }
+.arch-module .arch-purpose { line-height:1.35; text-wrap:balance; }
 .arch-module small { overflow:hidden; white-space:nowrap; flex-shrink:0; }
 .cf-work button.arch-edge {
     position:absolute; transform:translate(-50%,-50%); font-size:11px; line-height:18px; max-width:88px;

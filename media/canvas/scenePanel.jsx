@@ -36,7 +36,9 @@ function StepRow({ step, active, onStep }) {
 }
 
 function BeatQuestion({ scene, step, data, askStep, sceneFocus, selected, selection }) {
-    const [pick, setPick] = useState('');
+    const [choice, setChoice] = useState(null);
+    const selectionKey = JSON.stringify(selection || {nodeIds:[],edgeIds:[]});
+    const pick = choice?.selectionKey === selectionKey && choice.step === step ? choice.sym : '';
     const names = new Map([
         ...data.functions.map(f => [f.sym, f.label]),
         ...data.groups.map(g => ['group:'+g.id,g.title]),
@@ -46,32 +48,23 @@ function BeatQuestion({ scene, step, data, askStep, sceneFocus, selected, select
     const selectedNode = selection?.nodeIds?.[0] ?? selected;
     const selectedInChoices = !!selectedNode && choices.includes(selectedNode);
     const sym = [pick,selectedNode,...choices].find(id => choices.includes(id));
+    const context = [
+        '方案「'+scene.title+'」第 '+(step.index+1)+' 步「'+step.title+'」。',
+        scene.subtitle, step.note,
+        ...(step.flow || []).map(([a,b]) => a+' → '+b),
+    ].filter(Boolean).join('\n');
     useEffect(() => {
-        if (!sym) return;
-        // A canvas selection outside this step owns the next question; clearing
-        // sceneFocus lets the shortcut use that node/edge instead of the step.
-        if (hasSelection && !selectedInChoices) {
-            sceneFocus.current = null;
-            return;
-        }
-        const context = [
-            '方案「'+scene.title+'」第 '+(step.index+1)+' 步「'+step.title+'」。',
-            scene.subtitle, step.note,
-            ...(step.flow || []).map(([a,b]) => a+' → '+b),
-        ].filter(Boolean).join('\n');
-        sceneFocus.current = {
-            anchor:sym,
-            context,
-            selectionKey: JSON.stringify(selection || {nodeIds:[],edgeIds:[]}),
-        };
+        // An explicit step choice lasts until the next canvas selection.
+        sceneFocus.current = sym && (pick || !hasSelection || selectedInChoices)
+            ? {anchor:sym, context, selectionKey} : null;
         return () => { sceneFocus.current = null; };
-    }, [sym,scene,step,sceneFocus,hasSelection,selectedInChoices,selection]);
+    }, [sym, context, pick, selectionKey, sceneFocus, hasSelection, selectedInChoices]);
     if (!sym) return null;
     return <div className="cf-beat-ask">
-        <select aria-label="追问对象" value={sym} onChange={e=>setPick(e.target.value)}>
+        <select aria-label="追问对象" value={sym} onChange={e=>setChoice({sym:e.target.value, selectionKey, step})}>
             {choices.map(id=><option key={id} value={id}>{names.get(id)} · {id}</option>)}
         </select>
-        <button className="cf-btn cf-btn-mini" onClick={askStep}>追问本步</button>
+        <button className="cf-btn cf-btn-mini" onClick={() => askStep({anchor:sym, context})}>追问本步</button>
     </div>;
 }
 

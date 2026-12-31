@@ -3,7 +3,8 @@
 
 import React from 'react';
 import { Handle, Position } from '@xyflow/react';
-import { accentOf, groupIdOf, tintOf } from './model.js';
+import { edgeCount } from './cluster.js';
+import { accentOf, tintOf } from './model.js';
 
 /**
  * Landing state of a group box (authored `status:` in groups.yaml) -> its corner badge.
@@ -35,17 +36,16 @@ export function CanvasNode({ data, selected }) {
     const isGroup = node.kind === 'group';
     const evidenceKind = !isGroup && typeof node.evidenceKind === 'string' ? node.evidenceKind : '';
     const badge = statusBadgeOf(node);
-    const second = isGroup
-        ? '成员 ' + (node.memberCount != null ? node.memberCount : 0)
+    const responsibility = node.description || node.contract || node.note;
+    const members = '成员 ' + (node.memberCount ?? 0);
+    const second = node.stub
+        ? '入 ' + edgeCount(node.incoming) + ' · 出 ' + edgeCount(node.outgoing) + ' · 内部 ' + edgeCount(node.internal)
+        : isGroup ? responsibility || members
         : evidenceKind ? (EVIDENCE_LABEL[evidenceKind] || '证据对象') : node.className || '(自由函数)';
-    const third = isGroup
-        ? '组'
-        : node.file
-          ? node.line != null
-              ? node.file + ':' + node.line
-              : node.file
-          : '';
-    const title = isGroup && groupIdOf(node.sym) ? 'group:' + groupIdOf(node.sym) : node.sym || '';
+    const third = node.stub ? '单击查看关系 · 双击展开'
+        : isGroup ? (responsibility ? members : '双击进入')
+        : node.file ? node.file + (node.line != null ? ':' + node.line : '') : '';
+    const title = node.stub ? second + ' · ' + third : node.sym || '';
     return (
         <div
             className={'cf-card' + (isGroup ? ' cf-card-group' : '') + (evidenceKind ? ' cf-card-evidence cf-card-evidence-' + evidenceKind : '') + (selected ? ' cf-card-selected' : '') + (dimmed ? ' cf-card-dim' : '')}
@@ -75,48 +75,6 @@ export function CanvasNode({ data, selected }) {
                 </span>
             ) : null}
 
-            <Handle type="source" id="t" position={Position.Top} className="cf-port" style={PORT_STYLE} />
-            <Handle type="source" id="r" position={Position.Right} className="cf-port" style={PORT_STYLE} />
-            <Handle type="source" id="b" position={Position.Bottom} className="cf-port" style={PORT_STYLE} />
-            <Handle type="source" id="l" position={Position.Left} className="cf-port" style={PORT_STYLE} />
-        </div>
-    );
-}
-
-/**
- * Legacy whole-view card, kept for the `module` node type only: nothing produces
- * nodes of this type in the current renderer.
- */
-export function ModuleNode({ data, selected }) {
-    const node = data.node || {};
-    const dimmed = data.dimmed === true;
-    const accent = accentOf(node.color);
-    const components = Array.isArray(node.components) ? node.components : [];
-    const total = components.reduce((sum, component) => sum + (component.count || 0), 0);
-    return (
-        <div
-            className={'cf-module' + (selected ? ' cf-module-selected' : '') + (dimmed ? ' cf-module-dim' : '')}
-            style={{ '--cf-accent': accent }}
-            title={node.sym || ''}
-        >
-            <div className="cf-module-head">
-                <span className="cf-module-title">{node.label || node.baseLabel || node.sym}</span>
-                <span className="cf-module-total">{node.memberCount != null ? node.memberCount : total} 函数</span>
-            </div>
-            {node.description ? <div className="cf-module-desc">{node.description}</div> : null}
-            <div className="cf-module-components">
-                {components.length === 0 ? (
-                    <div className="cf-module-empty">（未定义构件）</div>
-                ) : (
-                    components.map((component) => (
-                        <div className="cf-module-component" key={component.id}>
-                            <span className="cf-module-component-title">{component.title}</span>
-                            <span className="cf-module-component-count">{component.count}</span>
-                        </div>
-                    ))
-                )}
-            </div>
-            <div className="cf-module-foot">模块 · {components.length} 个构件</div>
             <Handle type="source" id="t" position={Position.Top} className="cf-port" style={PORT_STYLE} />
             <Handle type="source" id="r" position={Position.Right} className="cf-port" style={PORT_STYLE} />
             <Handle type="source" id="b" position={Position.Bottom} className="cf-port" style={PORT_STYLE} />

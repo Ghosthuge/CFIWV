@@ -206,16 +206,16 @@ symbols:
     label: "回写别名引用"
     note: "按别名表把长 id 回写为 $name，可重复执行；不碰 local/*.json"
     line: 566
-  function:media/canvas/model.js:buildFlowNodes:
+  function:media/canvas/model.js:buildFlowGraph:
     file: media/canvas/model.js
-    label: "装配流程节点"
-    note: "把模型节点折叠成 React Flow 节点与折叠 stub；不读磁盘"
-    line: 235
-  function:media/canvas/model.js:buildFlowEdges:
+    label: "装配画布"
+    note: "折叠分区后用同一份投影生成节点与连线，保留原始关系供核对"
+    line: 456
+  function:media/canvas/model.js:flowEdgesOf:
     file: media/canvas/model.js
     label: "装配流程边"
-    note: "生成流程边、聚合边并分配跨带 lane；悬空端点不进图"
-    line: 455
+    note: "按可见端点聚合折叠连线并分配跨区通道，保留方向和权重"
+    line: 469
   function:media/canvas/routing.js:routeCrossBand:
     file: media/canvas/routing.js
     label: "跨带正交布线"
@@ -225,7 +225,7 @@ symbols:
     file: media/canvas/app.jsx
     label: "画布根组件"
     note: "画布根组件：订阅宿主模型、选区/布局/场景状态并驱动重绘；渲染崩溃有边界兜底"
-    line: 160
+    line: 163
   function:media/canvas/bridge.js:onMessage:
     file: media/canvas/bridge.js
     label: "订阅宿主报文"
@@ -342,8 +342,8 @@ nodes:
   - function:src/core/designRules.ts:designIssues
   - function:src/core/relocate.ts:relocateSymbol
   - function:src/core/alias.ts:applyAliasesToMap
-  - function:media/canvas/model.js:buildFlowNodes
-  - function:media/canvas/model.js:buildFlowEdges
+  - function:media/canvas/model.js:buildFlowGraph
+  - function:media/canvas/model.js:flowEdgesOf
   - function:media/canvas/routing.js:routeCrossBand
   - $App
   - function:media/canvas/bridge.js:onMessage
@@ -461,8 +461,8 @@ groups:
     title: "模型装配与跨带布线"
     level: 1
     members:
-      - function:media/canvas/model.js:buildFlowNodes
-      - function:media/canvas/model.js:buildFlowEdges
+      - function:media/canvas/model.js:buildFlowGraph
+      - function:media/canvas/model.js:flowEdgesOf
       - function:media/canvas/routing.js:routeCrossBand
     description: "把 CanvasModel 折成 React Flow 节点/边，做折叠聚合与跨带正交布线；不读磁盘"
   - id: g-render-panels
@@ -592,9 +592,9 @@ edges:
   - { from: "$runCanvasCheck", to: "$buildCanvasModel", label: "分层建模", rationale: "构建各层模型", kind: manual }
   - { from: "$runCanvasCheck", to: "function:src/core/scenes2.ts:validateScenes2", label: "校验场景", kind: manual }
   - { from: "function:src/core/mapDoctor.ts:doctorMap", to: "function:src/core/groups.ts:loadMapDoc", label: "读合并真源", kind: manual }
-  - { from: "$App", to: "function:media/canvas/model.js:buildFlowNodes", label: "节点/折叠", kind: manual }
-  - { from: "$App", to: "function:media/canvas/model.js:buildFlowEdges", label: "边/聚合", kind: manual }
-  - { from: "function:media/canvas/model.js:buildFlowEdges", to: "function:media/canvas/routing.js:routeCrossBand", label: "跨带正交布线", kind: manual }
+  - { from: "$App", to: "function:media/canvas/model.js:buildFlowGraph", label: "节点/折叠", kind: manual }
+  - { from: "function:media/canvas/model.js:buildFlowGraph", to: "function:media/canvas/model.js:flowEdgesOf", label: "边/聚合", kind: manual }
+  - { from: "function:media/canvas/model.js:flowEdgesOf", to: "function:media/canvas/routing.js:routeCrossBand", label: "跨带正交布线", kind: manual }
   - { from: "$App", to: "function:media/canvas/viewDock.jsx:ViewDock", label: "底部图栏", kind: manual }
   - { from: "function:media/canvas/viewDock.jsx:ViewDock", to: "function:media/canvas/viewRender.jsx:ViewSvg", label: "绘制 ViewSpec", kind: manual }
   - { from: "function:cli/cfiwv.ts:main", to: "function:cli/cfiwv.ts:cmdMap", label: "map 分派", kind: manual }

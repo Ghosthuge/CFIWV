@@ -189,6 +189,8 @@ function canvasEdges() {
     assert.strictEqual(cycle.roles.get(A), 'both');
     assert.strictEqual(cycle.roles.get(C), 'downstream');
     const bundle = { id:'p', source:B, target:C, data:{edge:{members:[{from:A,to:C},{from:B,to:C}]}} };
+    const wire = highlight.selectionScope([bundle], {edgeIds:['p']});
+    assert.deepStrictEqual([...wire.roles], [[A,'source'],[C,'target'],[B,'source']]);
     const projected = highlight.selectionScope([bundle], {nodeIds:[A]});
     assert.deepStrictEqual([...projected.related], ['p']);
     assert.deepStrictEqual([...projected.roles], [[A,'selected'],[C,'downstream']]);

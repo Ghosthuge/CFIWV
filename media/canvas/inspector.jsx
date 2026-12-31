@@ -3,6 +3,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { send } from './bridge.js';
+import { edgeCount } from './cluster.js';
 import { accentOf, groupIdOf, normalizeColor } from './model.js';
 
 const PALETTE = ['#4aa3ff', '#3ecf8e', '#b68cff', '#ffb454', '#ff6b6b', '#8b95a7'];
@@ -823,7 +824,40 @@ function Overview({ model, selection }) {
     );
 }
 
-export default function Inspector({ model, selection, onEnter, onExplain, onWork, onCard, onDeepExplain, scenes, onScene }) {
+// Folded partitions and grouped wires are view objects, never edit targets.
+function RelationInspector({ model, resolved, onLocate, onToggleBand }) {
+    const names = new Map(model.nodes.map(n => [n.sym, n.label || n.baseLabel || n.sym]));
+    const endpoint = sym => <button type="button" title={'定位 ' + sym} onClick={() => onLocate(sym)}>{names.get(sym) || sym}</button>;
+    function list(title, links) {
+        if (!links.length) return null;
+        const count = edgeCount(links);
+        return (
+            <details className="cf-links" open>
+                <summary>{title} · {count} 条{links.length > 1 && count > links.length && '（' + links.length + ' 对端点）'}</summary>
+                {links.map(edge => <div key={edge.id}>
+                    {endpoint(edge.from)} → {endpoint(edge.to)}
+                    <small>{edge.label || edge.rationale}{edge.n > 1 && edge.label !== edge.n + ' 条' ? ' ×' + edge.n : ''}</small>
+                </div>)}
+            </details>
+        );
+    }
+    return <aside className="cf-inspector" id="inspector">
+        <div className="cf-inspector-head"><h2>关系明细</h2></div>
+        <div className="cf-inspector-body">
+            {resolved.stubs.map(stub => <React.Fragment key={stub.sym}>
+                <strong>{stub.label} · {stub.memberCount} 个成员</strong>
+                <button type="button" className="cf-btn" onClick={() => onToggleBand(stub.band.id)}>展开分区</button>
+                {list('流入', stub.incoming)}
+                {list('流出', stub.outgoing)}
+                {list('内部', stub.internal)}
+            </React.Fragment>)}
+            {resolved.summaries.map(link => <React.Fragment key={link.id}>{list('汇总关系', link.members)}</React.Fragment>)}
+        </div>
+    </aside>;
+}
+
+export default function Inspector({ model, selection, resolved, onLocate, onToggleBand, onEnter, onExplain, onWork, onCard, onDeepExplain, scenes, onScene }) {
+    if (resolved?.stubs) return <RelationInspector {...{model, resolved, onLocate, onToggleBand}} />;
     const nodes = (model && Array.isArray(model.nodes) && model.nodes) || [];
     const edges = (model && Array.isArray(model.edges) && model.edges) || [];
     const selectedNodes = nodes.filter((node) => selection.nodeIds.indexOf(node.sym) >= 0);

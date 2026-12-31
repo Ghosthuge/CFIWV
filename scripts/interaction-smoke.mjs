@@ -341,6 +341,38 @@ try {
         check('C2 双击展开', expanded && expanded.includes('layer:host'), `visible=${JSON.stringify(expanded)}`);
     });
 
+    await step('C2 折叠后每个可见目标都有线，点卡片可核对原始关系', async () => {
+        const [host, feature] = l2.nodes;
+        const other = { ...feature, sym:'group:other', label:'第二模块' };
+        const edges = [...l2.edges, { id:'second', from:host.sym, to:other.sym, kind:'manual', label:'注册' }];
+        await post({...l2, nodes:[...l2.nodes, other], hiddenBands:[], edges, viewCompact:true,
+            stats:{nodes:4, edges:2, groups:4, ungrouped:0}});
+        await waitFor('open compact pair', "document.querySelector('[data-sym=\"group:other\"]') && document.querySelectorAll('.react-flow__edge-path').length === 1");
+        const point = await evaluate('(() => { const line = document.querySelector(".react-flow__edge-path");' +
+            'const pos = line.getPointAtLength(line.getTotalLength() / 2).matrixTransform(line.getScreenCTM()); return [pos.x, pos.y]; })()');
+        await clickAt(...point);
+        await waitFor('compact relationship details', "document.querySelectorAll('.cf-links > div').length === 2", 3000);
+        const original = (await messages('selectionChanged')).at(-1);
+        check('C2 选中汇总线传递原始边', original.edgeIds.join() === edges.map(e=>e.id).join(), JSON.stringify(original));
+        const head = await rectOf(headOf('layer:host'));
+        await doubleClickAt(head.x, head.y);
+        const selector = '[data-sym="band:layer:host"]';
+        await waitFor('two visible folded wires', 'document.querySelector(' + JSON.stringify(selector) +
+            ') && document.querySelectorAll(".react-flow__edge-path").length === 2');
+        const stub = await rectOf(selector);
+        await clickAt(stub.x, stub.y, 1);
+        await waitFor('folded relationship inspector', "document.querySelectorAll('.cf-links > div').length === 2");
+        const selection = (await messages('selectionChanged')).at(-1);
+        check('C2 折叠卡选区使用真实成员', selection.nodeIds.join() === host.sym && !selection.edgeIds.length, JSON.stringify(selection));
+        const info = await evaluate('document.querySelector(".cf-inspector").textContent');
+        const paths = await evaluate('Array.from(document.querySelectorAll(".react-flow__edge-path"), p => p.getAttribute("d"))');
+        check('C2 共享分区的两个目标均可见', new Set(paths).size === 2 && paths.every(Boolean) &&
+            ['功能模块','第二模块','流出','3 条','注册'].every(t => info.includes(t)), JSON.stringify({info, paths}));
+        await doubleClickAt(stub.x, stub.y);
+        await waitFor('compact restored', "document.querySelector('[data-sym=\"group:mod-host\"]') && document.querySelectorAll('.react-flow__edge-path').length === 1");
+    });
+
+    await post(l2);
     await step('C2 全部折叠用 __all-hidden__ 哨兵，双击折叠的分区可展开', async () => {
         for (const band of ['layer:host', 'layer:feature', 'layer:support']) {
             const head = await rectOf(headOf(band));
@@ -496,6 +528,8 @@ try {
                 folded: area ? area.getAttribute('data-folded') : null,
                 head: !!(area && area.querySelector('.cf-band-area-head')),
                 stub: !!document.querySelector('[data-sym="band:g1"]'),
+                counts: document.querySelector('[data-sym="band:g1"] .cf-card-sub')?.textContent,
+                paths: document.querySelectorAll('.react-flow__edge-path').length,
                 visible: sends.length > 0 ? sends[sends.length - 1].visible : null,
             };
         })()`);
@@ -506,6 +540,7 @@ try {
         check(
             'L0 分区标题条双击折叠、再双击展开',
             folded.folded === 'true' && folded.head && folded.stub &&
+                folded.counts.includes('出 1 · 内部 1') && folded.paths === 1 &&
                 JSON.stringify(folded.visible) === JSON.stringify(['g2']) && expanded,
             JSON.stringify(folded),
         );
@@ -1845,6 +1880,8 @@ try {
     });
     await step('framework', async () => {
         await post({ ...fixture,
+            architectureObjects:[{id:'config',title:'配置管理',kind:'subsystem',scope:'demo',status:'partial'}],
+            architectureMemberships:[{object:'config',ref:'group:store'}],
             views:[{id:'arch',kind:'framework',level:2,title:'接入与存储',layout:{grid:[['group:front','group:store']]}}],
             scenes:{schema:'cfiwv-scenes/2',scenes:[{id:'read',title:'读取',steps:[
                 {title:'解析',syms:[A],level:0,flow:[],kind:'internal'},
@@ -1865,6 +1902,12 @@ try {
         }});
         await clickCss('[data-action=workbench]');
         await waitFor('framework modules',"document.querySelectorAll('.arch-module').length === 2");
+        check('架构首屏收起对象映射，卡片直接显示职责', await evaluate(
+            "!!document.querySelector('.cf-abstract-objects:not([open])') && document.querySelector('.arch-purpose')?.innerText === '接收请求'"));
+        await clickCss('.cf-abstract-objects summary');
+        check('展开后可按名称找到原始映射', await evaluate(
+            "document.querySelector('.cf-abstract-objects button[title=\"group:store\"]')?.innerText.includes('存储')"));
+        await clickCss('.cf-abstract-objects summary');
         const start = await rectOf('.arch-module');
         check('按项目布局横排模块', (await rectOf('.arch-module',1)).y===start.y);
         await clickCss('.arch-edge');

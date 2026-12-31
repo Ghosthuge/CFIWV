@@ -631,14 +631,14 @@ scenes:
               - [function:media/canvas/viewDock.jsx:ViewDock, function:media/canvas/viewRender.jsx:ViewSvg]
           - kind: flow
             title: 前端装配图元素
-            note: App 用纯投影 helper 构建流程节点与边，不读磁盘
+            note: 画布先折叠分区，再按可见端点聚合和布线，保留每条线的来源
             syms:
               - function:media/canvas/app.jsx:App
-              - function:media/canvas/model.js:buildFlowNodes
-              - function:media/canvas/model.js:buildFlowEdges
+              - function:media/canvas/model.js:buildFlowGraph
+              - function:media/canvas/model.js:flowEdgesOf
             flow:
-              - [function:media/canvas/app.jsx:App, function:media/canvas/model.js:buildFlowNodes]
-              - [function:media/canvas/app.jsx:App, function:media/canvas/model.js:buildFlowEdges]
+              - [function:media/canvas/app.jsx:App, function:media/canvas/model.js:buildFlowGraph]
+              - [function:media/canvas/model.js:buildFlowGraph, function:media/canvas/model.js:flowEdgesOf]
       - id: l1-explain
         title: L1：视图构件与渲染构件
         level: 1

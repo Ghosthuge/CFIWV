@@ -47,6 +47,8 @@ cfiwv map node add <id> --root <target> --write
 
 ## 架构全景
 
+画布和全景直接显示已有的组说明。在 `description` 开头用一句短话写清职责，细节后置。跨模块边的 `label` 优先写具体动作、传递对象或条件，如「提交编译任务」。多条线汇总时可在「属性」核对方向和原始端点，勿将折叠卡或汇总线的临时 ID 写回地图。
+
 分区足够表达结构时沿用自动排布。需要保留原生架构图的空间关系时，在 `.cfiwv/views.yaml` 使用 `role: architecture` 的 L2 `framework` 图并保留 `layout.grid`。优先保留已确认的位置。按行写现有模块引用，每个 `nodes` 成员都要出现，同列连续重复表示跨行。其他模块自动追加。连线来自地图，时序来自场景，不为布局新增节点或边。驱动启动等任务图使用 `role: perspective`，不能成为默认架构全景。示例见[工作台](../../docs/workbench.md#架构全景)（独立安装的技能可从插件根查文档）。修改后跑 `cfiwv view check --root <target>` 和 `cfiwv map schema --root <target>`，再查看「看架构」的实际效果。
 
 ## 验收与停止条件

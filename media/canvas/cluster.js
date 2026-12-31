@@ -475,19 +475,20 @@ export function mergeBidirectional(aggregates) {
     });
 }
 
-/**
- * Fold bands: hide their members, put one stub per band in their place, and remap every
- * edge that touched a hidden node onto the stub. Edges internal to a folded band vanish
- * (they are inside the box); the stub keeps the cross-band connections alive, so folding
- * never produces a dangling edge (React Flow would drop such an edge silently).
- */
+/** Weight is the number of relations represented on the current level. */
+export function edgeCount(edges) {
+    return edges.reduce((sum, edge) => sum + (Number.isFinite(edge.n) ? edge.n : 1), 0);
+}
+
+/** Keep the model intact. Each original relation lives either inside a stub or on a
+ * visible link. Retain its actual endpoints for scenes, selection and inspection. */
 export function foldGraph(nodes, edges, hiddenBands, positions) {
     const hidden = new Set(hiddenBands || []);
     if (hidden.size === 0) {
         return { nodes: Array.isArray(nodes) ? nodes : [], edges: Array.isArray(edges) ? edges : [], stubs: [] };
     }
     const list = Array.isArray(nodes) ? nodes : [];
-    const bySym = new Map(list.map((node) => [node.sym, node]));
+    const owner = new Map();
     const kept = [];
     const folded = new Map();
     for (const node of list) {
@@ -501,7 +502,6 @@ export function foldGraph(nodes, edges, hiddenBands, positions) {
         }
         folded.get(band).members.push(node);
     }
-    const stubSym = (band) => `band:${band}`;
     const stubs = [];
     for (const [band, info] of folded) {
         const points = info.members
@@ -509,8 +509,10 @@ export function foldGraph(nodes, edges, hiddenBands, positions) {
             .filter(Boolean);
         const x = points.length > 0 ? Math.min(...points.map((point) => point.x)) : 0;
         const y = points.length > 0 ? Math.min(...points.map((point) => point.y)) : 0;
-        stubs.push({
-            sym: stubSym(band),
+        const stub = {
+            sym: 'band:' + band,
+            foldedSyms: info.members.map(node => node.sym),
+            incoming: [], outgoing: [], internal: [],
             kind: 'group',
             label: info.title,
             baseLabel: info.title,
@@ -519,24 +521,28 @@ export function foldGraph(nodes, edges, hiddenBands, positions) {
             stub: true,
             x,
             y,
-        });
+        };
+        stubs.push(stub);
+        for (const sym of stub.foldedSyms) owner.set(sym, stub);
     }
-    const remap = (sym) => {
-        const node = bySym.get(sym);
-        if (!node) {
-            return sym;
-        }
-        const band = clusterIdOf(node);
-        return hidden.has(band) ? stubSym(band) : sym;
-    };
     const outEdges = [];
     for (const edge of Array.isArray(edges) ? edges : []) {
-        const from = remap(edge.from);
-        const to = remap(edge.to);
-        if (from === to) {
-            continue;
+        const source = owner.get(edge.from);
+        const target = owner.get(edge.to);
+        if (!source && !target) {
+            outEdges.push(edge);
+        } else if (source === target) {
+            source.internal.push(edge);
+        } else {
+            source?.outgoing.push(edge);
+            target?.incoming.push(edge);
+            outEdges.push({
+                ...edge, folded: true, members: [edge],
+                from: source?.sym ?? edge.from, to: target?.sym ?? edge.to,
+                fromHandle: source ? undefined : edge.fromHandle,
+                toHandle: target ? undefined : edge.toHandle,
+            });
         }
-        outEdges.push({ ...edge, from, to });
     }
     return { nodes: kept, edges: outEdges, stubs };
 }

@@ -26,14 +26,15 @@ import {
     NODE_W,
     applyModelLayout,
     buildFlowEdges,
-    buildFlowNodes,
+    buildFlowGraph,
+    resolveSelection,
     clusterAreaNodes,
     fullLayout,
     groupIdOf,
     panelBandsOf,
     portPoint,
 } from './model.js';
-import CanvasNode, { BandAreaNode, ModuleNode } from './nodes.jsx';
+import CanvasNode, { BandAreaNode } from './nodes.jsx';
 import TopBar from './topbar.jsx';
 import Workbench from './workbench.jsx';
 import Inspector from './inspector.jsx';
@@ -63,6 +64,8 @@ import {
     animatedKeysOf,
     decorateRelatedEdges,
     decorateSceneEdges,
+    matchesNode,
+    matchesLink,
     refreshStepViewRequest,
     selectionScope,
     sceneFlowKeysOf,
@@ -70,7 +73,7 @@ import {
     viewKindsFor,
 } from './sceneHighlight.js';
 
-const nodeTypes = { cfNode: CanvasNode, module: ModuleNode, cfBandArea: BandAreaNode };
+const nodeTypes = { cfNode: CanvasNode, cfBandArea: BandAreaNode };
 
 // React only rerenders when the amount of detail changes, not on every zoom tick.
 function detailAt({ transform: [, , zoom] }) {
@@ -175,35 +178,21 @@ export default function App() {
     const [work, setWork] = useState(null);
     const [cardRequest, requestCard] = useState(null);
     const sceneFocus = useRef(null);
-    // One entry point for AI discussion. A target is optional so the existing keyboard
-    // shortcut keeps using the current selection, while context-menu actions can name the
-    // object that was clicked without relying on a prior selection event.
-    const startCard = useCallback((manualOrOptions = false) => {
+    const selectOnly = useCallback((nodeId, edgeId) => {
+        const nodeIds = nodeId ? [nodeId] : [];
+        selectedRef.current = new Set(nodeIds);
+        setSelection({ nodeIds, edgeIds: edgeId ? [edgeId] : [] });
+        setNodes(current => current.map(node => ({ ...node, selected: node.id === nodeId })));
+        setEdges(current => current.map(edge => ({ ...edge, selected: edge.id === edgeId })));
+    }, []);
+
+    const startCard = useCallback((target = false) => {
         setScenePlayer(current => current && ({ ...current, playing:false }));
-        const options = manualOrOptions && typeof manualOrOptions === 'object'
-            ? { ...manualOrOptions }
-            : { manual: manualOrOptions === true };
+        const options = typeof target === 'object' && target ? { ...target } : { manual: target === true };
         if (options.deep && !options.context) {
             options.context = '请围绕当前对象做详细说明，覆盖职责、边界、关键路径、证据和未知项。只回答当前对象，不扩展整张图，也不要直接修改地图。';
         }
-        const anchor = typeof options.anchor === 'string' ? options.anchor : '';
-        const kind = options.kind || 'node';
-        const edgeId = typeof options.edgeId === 'string' ? options.edgeId : '';
-        if (anchor) {
-            if (kind === 'edge') {
-                const id = edgeId || anchor;
-                selectedRef.current = new Set();
-                setSelection({ nodeIds: [], edgeIds: [id] });
-                setNodes(current => current.map(node => ({ ...node, selected: false })));
-                setEdges(current => current.map(edge => ({ ...edge, selected: edge.id === id })));
-            } else {
-                selectedRef.current = new Set([anchor]);
-                setSelection({ nodeIds: [anchor], edgeIds: [] });
-                setNodes(current => current.map(node => ({ ...node, selected: node.id === anchor })));
-                setEdges(current => current.map(edge => ({ ...edge, selected: false })));
-            }
-        }
-        requestCard({ ...options, manual: options.manual === true, requestId: Date.now() + Math.random() });
+        requestCard(options);
     }, []);
     const [nodes, setNodes] = useState([]);
     const [edges, setEdges] = useState([]);
@@ -357,11 +346,13 @@ export default function App() {
         };
     }, []);
 
+    const resolved = useMemo(() => resolveSelection(nodes, edges, selection), [nodes, edges, selection]);
+
     // The host owns the MCP hand-off: it writes `.cfiwv/local/ai-selection.json` and
     // `~/.cfiwv/ai-selection.json` (throttled 150 ms) so the DSH MCP server knows which node
     // the reader is pointing at. Every selection change is forwarded; the host coalesces.
     useEffect(() => {
-        send({ type: 'selectionChanged', nodeIds: selection.nodeIds, edgeIds: selection.edgeIds });
+        send({ type: 'selectionChanged', ...resolved.source });
     }, [selection]);
 
     useEffect(
@@ -516,8 +507,12 @@ export default function App() {
             applyModelLayout(model, positionsRef.current);
             savedRef.current = { ...model.layout };
         }
-        const nextNodes = buildFlowNodes(model, positionsRef.current, selectedRef.current, hidden);
-        const nextEdges = buildFlowEdges(model, positionsRef.current, hidden, { compactL2: l2Compact });
+        const { nodes: nextNodes, edges: nextEdges } = buildFlowGraph(
+            model, positionsRef.current, selectedRef.current, hidden, { compactL2: l2Compact },
+        );
+        if (previous === model && selectionRef.current.edgeIds.length) {
+            for (const edge of nextEdges) edge.selected = selectionRef.current.edgeIds.includes(edge.id);
+        }
         setNodes(nextNodes);
         setEdges(nextEdges);
         const keepSelected = new Set(nextNodes.filter((node) => node.selected).map((node) => node.id));
@@ -690,8 +685,7 @@ export default function App() {
                 send({ type: 'setVisibleBands', visible });
             }
             const apply = () => {
-                setNodes((current) => current.map((node) => ({ ...node, selected: node.id === id })));
-                setSelection({ nodeIds: [id], edgeIds: [] });
+                selectOnly(id);
                 const point = positionsRef.current.get(id);
                 if (point) {
                     try {
@@ -710,7 +704,7 @@ export default function App() {
                 apply();
             }
         },
-        [model, hiddenBands, bands, rf],
+        [model, hiddenBands, bands, rf, selectOnly],
     );
 
     const searchBox = (
@@ -878,12 +872,10 @@ export default function App() {
             if (!canvasNode) {
                 return;
             }
-            setNodes(current => current.map(item => ({ ...item, selected: item.id === canvasNode.sym })));
-            selectedRef.current = new Set([canvasNode.sym]);
-            setSelection({ nodeIds: [canvasNode.sym], edgeIds: [] });
+            selectOnly(canvasNode.sym);
             openCtxMenu(event, { kind: 'node', node: canvasNode });
         },
-        [openCtxMenu],
+        [openCtxMenu, selectOnly],
     );
 
     // Fit a clipped route only on an explicit click. A long detour can leave
@@ -913,15 +905,19 @@ export default function App() {
             if (!edge) {
                 return;
             }
-            const source = edge.from || edge.data?.edge?.from || edge.source;
-            const target = edge.to || edge.data?.edge?.to || edge.target;
-            setEdges(current => current.map(item => ({ ...item, selected: item.id === edge.id })));
-            setNodes(current => current.map(item => ({ ...item, selected: false })));
-            selectedRef.current = new Set();
-            setSelection({ nodeIds: [], edgeIds: [edge.id] });
-            openCtxMenu(event, { kind: 'edge', edge: { ...edge, from:source, to:target } });
+            selectOnly(null, edge.id);
+            const link = edge.data.edge;
+            // A summary is read-only. Right-click shows its source relationships.
+            if (edge.data.summary || link?.kind === 'aggregate' || edge.id.startsWith('agg:')) {
+                event.preventDefault();
+                event.stopPropagation();
+                setRightClosed(false);
+                setRightTab('inspector');
+                return;
+            }
+            openCtxMenu(event, { kind: 'edge', edge: link?.members?.[0] || link });
         },
-        [openCtxMenu],
+        [openCtxMenu, selectOnly],
     );
 
     const onExplainStep = useCallback((id) => {
@@ -999,8 +995,14 @@ export default function App() {
                 patch[sym] = { x: Math.round(point.x), y: Math.round(point.y) };
             }
         }
-        if (rebuild) setNodes(buildFlowNodes(current, positionsRef.current, selectedRef.current, effectiveHiddenRef.current));
-        setEdges(buildFlowEdges(current, positionsRef.current, effectiveHiddenRef.current, { compactL2: l2CompactRef.current }));
+        const options = { compactL2: l2CompactRef.current };
+        if (rebuild) {
+            const graph = buildFlowGraph(current, positionsRef.current, selectedRef.current, effectiveHiddenRef.current, options);
+            setNodes(graph.nodes);
+            setEdges(graph.edges);
+        } else {
+            setEdges(buildFlowEdges(current, positionsRef.current, effectiveHiddenRef.current, options));
+        }
         // The host already debounces disk writes. Send before a fold or level change.
         if (Object.keys(patch).length > 0) {
             savedRef.current = { ...savedRef.current, ...patch };
@@ -1148,8 +1150,11 @@ export default function App() {
 
     /** Remove an explicit set of nodes/edges (keyboard delete, context menu, inspector). */
     const removeFromCanvas = useCallback((nodeIds, edgeIds) => {
-        const dropNodes = new Set(Array.isArray(nodeIds) ? nodeIds : []);
-        const dropEdges = new Set(Array.isArray(edgeIds) ? edgeIds : []);
+        const current = modelRef.current;
+        if (!current || nodeIds.some(id => !current.nodes.some(node => node.sym === id)) ||
+            edgeIds.some(id => !current.edges.some(edge => edge.id === id) || id.startsWith('agg:'))) return false;
+        const dropNodes = new Set(nodeIds);
+        const dropEdges = new Set(edgeIds);
         if (dropNodes.size === 0 && dropEdges.size === 0) {
             return false;
         }
@@ -1181,7 +1186,7 @@ export default function App() {
         // L2 modules are typically the top layer; composing there can only come
         // back as a host warning; the composer's button is hidden at L2 for the same reason.
         const current = modelRef.current;
-        if (current && current.level >= 2) {
+        if (!current || current.level >= 2 || members.some(id => !current.nodes.some(node => node.sym === id))) {
             return false;
         }
         send({ type: 'createGroup', members });
@@ -1808,16 +1813,16 @@ export default function App() {
         return nodes.map(node => {
             const role = focus?.roles.get(node.id);
             const dimmed = !node.selected && !role && (
-                focus || (highlightSet && !highlightSet.has(node.id)) ||
+                focus || (highlightSet && !matchesNode(node, highlightSet)) ||
                 (explainHighlight && !explainHighlight.syms.includes(node.id)) ||
-                (sceneSyms && !sceneSyms.has(node.id))
+                (sceneSyms && !matchesNode(node, sceneSyms))
             );
             return { ...node, data: { ...node.data, dimmed: Boolean(dimmed), role } };
         });
     }, [nodes, focus, highlightSet, explainHighlight, sceneSyms]);
 
     const displayEdges = useMemo(() => highlightSet
-        ? edges.filter(edge => highlightSet.has(edge.source) || highlightSet.has(edge.target) || scope?.related.has(edge.id))
+        ? edges.filter(edge => matchesLink(edge, (a, b) => highlightSet.has(a) || highlightSet.has(b)) || scope?.related.has(edge.id))
         : edges, [edges, highlightSet, scope]);
 
     const flowingEdges = useMemo(() => {
@@ -2120,6 +2125,11 @@ export default function App() {
                                         导出 .drawio
                                     </button>
                                 </>
+                            ) : ctxMenu.node?.stub ? (
+                                <button type="button" role="menuitem" className="cf-ctx-item" onClick={() => {
+                                    closeCtxMenu();
+                                    toggleBand(ctxMenu.node.band.id);
+                                }}>展开分区</button>
                             ) : ctxMenu.kind === 'node' ? (
                                 <>
                                     <button
@@ -2231,7 +2241,7 @@ export default function App() {
                 </div>
                 )}
                 {model?.workbench && <Workbench data={model.workbench} views={scopedViews} architectureObjects={(model.architectureObjects || []).filter(item => !activeScope || item.scope === activeScope)} architectureMemberships={model.architectureMemberships || []} architectureRelations={model.architectureRelations || []} request={work} close={() => setWork(null)}
-                    {...{cardRequest, selection, edges:model.edges, setStatus, keepVisible, sceneFocus}}
+                    {...{cardRequest, selection:resolved.source, edges:model.edges, setStatus, keepVisible, sceneFocus}}
                     scenes={sceneList} history={history} play={id => beginScene(id, undefined, scenePlayer?.preview)} />}
                 <div className="cf-right" data-closed={rightClosed}>
                     <div className="cf-right-tabs">
@@ -2262,8 +2272,8 @@ export default function App() {
                                 preview={!!scenePlayer?.preview}
                                 data={model?.workbench}
                                 sceneFocus={sceneFocus}
-                                selection={selection}
-                                askStep={() => startCard()}
+                                selection={resolved.source}
+                                askStep={startCard}
                                 notice={composer.notice}
                                 onCompose={composer.draft || !model ? null : () => {
                                     setSceneQuery('');
@@ -2271,7 +2281,7 @@ export default function App() {
                                     if (activeScene) exitScene({keepTab:true});
                                 }}
                                 query={sceneQuery} setQuery={setSceneQuery}
-                                selected={selection.nodeIds[0]}
+                                selected={resolved.source.nodeIds[0]}
                                 onOpenView={openStepView}
                                 onCreateFrameView={(kind) => {
                                     if (!scenePlayer) {
@@ -2304,7 +2314,10 @@ export default function App() {
                                 scenes={sceneList}
                                 onScene={!scenePlayer && !composer.draft ? beginScene : null}
                                 onCard={startCard}
-                                onDeepExplain={(target) => startCard(target)}
+                                onDeepExplain={startCard}
+                                resolved={resolved}
+                                onLocate={pickSearchResult}
+                                onToggleBand={toggleBand}
                                 onWork={model?.workbench ? openWork : null}
                                 model={model}
                                 selection={selection}

@@ -14,6 +14,23 @@ export const RELATED_STROKE = '#ffd166';
 
 const edgeKey = (edge) => `${edge && edge.source}->${edge && edge.target}`;
 
+// A visible stub can stand for several real endpoints. Match the original
+// pairs for filters and playback, the drawn endpoints for pointer selection.
+function membersOf(edge) {
+    return edge.data?.edge?.members || edge.data?.members;
+}
+
+export function matchesLink(edge, matches) {
+    const members = membersOf(edge);
+    return members?.length
+        ? members.some(({ from, to }) => matches(from, to))
+        : matches(edge.source, edge.target);
+}
+
+export function matchesNode(node, syms) {
+    return syms.has(node.id) || node.data?.node?.foldedSyms?.some(sym => syms.has(sym));
+}
+
 /** True when the edge's own data already marks it as a summary (aggregate) line. */
 function isSummary(edge) {
     return Boolean(edge && edge.data && edge.data.summary);
@@ -32,37 +49,27 @@ export function sceneFlowKeysOf({ sceneStep, lifted, sceneSyms, edges } = {}) {
     if (!sceneStep) {
         return null;
     }
-    const keys = new Set();
-    if (lifted && Array.isArray(lifted.flow) && lifted.flow.length > 0) {
-        for (const pair of lifted.flow) {
-            if (Array.isArray(pair) && pair.length >= 2) {
-                keys.add(`${pair[0]}->${pair[1]}`);
-            }
-        }
-    } else if (sceneSyms) {
-        for (const edge of edges || []) {
-            if (sceneSyms.has(edge.source) && sceneSyms.has(edge.target)) {
-                keys.add(edgeKey(edge));
-            }
-        }
-    }
+    const explicit = lifted?.flow?.length > 0;
+    const pairs = pairKeys(lifted?.flow);
+    const keys = new Set(pairs);
+    const matches = explicit
+        ? (from, to) => pairs.has(from + '->' + to)
+        : (from, to) => sceneSyms?.has(from) && sceneSyms.has(to);
     for (const edge of edges || []) {
-        const members = edge && edge.data && Array.isArray(edge.data.members) ? edge.data.members : null;
-        if (!members) {
-            continue;
-        }
-        if (members.some((member) => keys.has(`${member.from}->${member.to}`))) {
-            keys.add(edgeKey(edge));
-        }
+        if (matchesLink(edge, matches)) keys.add(edgeKey(edge));
     }
     return keys;
 }
 
 /** `a->b` keys of the flow pairs that really exist as edges on this level (may animate). */
 export function animatedKeysOf(lifted) {
+    return pairKeys(lifted?.animated);
+}
+
+function pairKeys(pairs) {
     const keys = new Set();
-    if (lifted && Array.isArray(lifted.animated)) {
-        for (const pair of lifted.animated) {
+    if (Array.isArray(pairs)) {
+        for (const pair of pairs) {
             if (Array.isArray(pair) && pair.length >= 2) {
                 keys.add(`${pair[0]}->${pair[1]}`);
             }
@@ -102,7 +109,8 @@ export function decorateSceneEdges(edges, { flowKeys, animatedKeys, playing } = 
         }
         const delay = order * 240;
         order += 1;
-        const canFlow = Boolean(playing) && animated.has(key) && !isSummary(edge);
+        const canFlow = Boolean(playing) && !isSummary(edge) &&
+            matchesLink(edge, (from, to) => animated.has(from + '->' + to));
         const style = edge.style || {};
         const width = Number(style.strokeWidth);
         return {
@@ -140,14 +148,14 @@ export function selectionScope(edges, { nodeIds = [], edgeIds = [] }) {
         roles.set(sym, previous && previous !== role ? 'both' : role);
     }
     for (const edge of edges) {
-        if (selectedEdges.has(edge.id)) {
-            related.add(edge.id);
-            mark(edge.source, singleEdge ? 'source' : 'upstream');
-            mark(edge.target, singleEdge ? 'target' : 'downstream');
-            continue;
-        }
-        const members = edge.data?.edge?.members || edge.data?.members;
+        const members = edge.data?.edge?.folded ? null : membersOf(edge);
         function connect(from, to) {
+            if (selectedEdges.has(edge.id)) {
+                related.add(edge.id);
+                mark(from, singleEdge ? 'source' : 'upstream');
+                mark(to, singleEdge ? 'target' : 'downstream');
+                return;
+            }
             if (selected.has(from)) {
                 related.add(edge.id);
                 mark(to, 'downstream');

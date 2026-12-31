@@ -12,6 +12,8 @@ const { bandInfoOf, clusterIdOf, clusterTitleOf, layerBandOf } = require(path.jo
 const {
     applyModelLayout,
     buildFlowEdges,
+    buildFlowGraph,
+    resolveSelection,
     buildFlowNodes,
     clusterAreaNodes,
     fullLayout,
@@ -93,6 +95,67 @@ const flowNodesOf = (positions = POSITIONS) => buildFlowNodes(model, positions, 
         assert.ok(MODULES.includes(edge.source) && MODULES.includes(edge.target), `${edge.id} keeps real module endpoints`);
     }
     console.log(`ok - L2 default view shows ${firstScreen} elements and hides no wiring`);
+}
+
+// Folding must preserve both the actual relations and the visible neighbours.
+// Two drivers share a destination but only one also links to a second module.
+{
+    const { edgeCount } = require(path.join(canvasDir, 'cluster.js'));
+    const { selectionScope, sceneFlowKeysOf, matchesLink, matchesNode, decorateSceneEdges } =
+        require(path.join(canvasDir, 'sceneHighlight.js'));
+    const nodes = ['A','B','C','D'].map((sym, i) => ({ sym, band: { id: i < 2 ? 'drivers' : 'core' } }));
+    const edges = [
+        { id:'init', from:'A', to:'B', n:3 },
+        { id:'a', from:'A', to:'C', n:5, fromHandle:'l' },
+        { id:'b', from:'B', to:'C', n:2, declared:true },
+        { id:'d', from:'A', to:'D', label:'注册', fromHandle:'t', toHandle:'l' },
+        { id:'back', from:'C', to:'A', label:'回调' },
+    ];
+    const before = JSON.stringify({nodes, edges});
+    const positions = fullLayout({level:2, nodes, edges});
+    const stub = 'band:drivers';
+    for (const level of [0, 1, 2]) for (const compactL2 of [true, false]) {
+        const graph = hidden => buildFlowGraph({nodes, edges, level}, positions, new Set([stub]), hidden, {compactL2});
+        const open = graph([]);
+        const folded = graph(['drivers']);
+        const card = folded.nodes.find(n => n.id === stub);
+        assert.ok(card.selected && matchesNode(card, new Set(['B'])));
+        const {incoming, outgoing, internal} = card.data.node;
+        assert.deepStrictEqual([edgeCount(incoming), edgeCount(outgoing), edgeCount(internal)], [1, 8, 3]);
+        assert.equal(folded.edges.length, 3);
+        const c = folded.edges.find(e => e.target === 'C');
+        const d = folded.edges.find(e => e.target === 'D');
+        const back = folded.edges.find(e => e.source === 'C');
+        assert.equal(c.source, stub);
+        assert.equal(c.data.label, '7 条');
+        assert.equal(d.data.label, '注册');
+        assert.equal(d.data.edge.fromHandle, undefined);
+        assert.equal(d.targetHandle, 'l');
+        assert.equal(back.target, stub);
+        assert.ok(matchesLink(c, (a, b) => a === 'B' && b === 'C'));
+        assert.deepStrictEqual(resolveSelection(folded.nodes, folded.edges, {nodeIds: [stub], edgeIds: [c.id]}).source,
+            {nodeIds:['A','B'], edgeIds:['a','b']});
+        const focus = selectionScope(folded.edges, {nodeIds:[stub]});
+        assert.equal(focus.roles.get('C'), 'both');
+        assert.equal(focus.roles.get('D'), 'downstream');
+        for (const flow of [[], [['B','C']]]) {
+            const keys = sceneFlowKeysOf({sceneStep:{}, lifted:{flow}, sceneSyms:new Set(['B','C','D']), edges:folded.edges});
+            assert.ok(keys.has(stub + '->C') && !keys.has(stub + '->D') && !keys.has('C->' + stub));
+        }
+        const [lit] = decorateSceneEdges([d], {flowKeys:new Set([stub + '->D']), animatedKeys:new Set(['A->D']), playing:true});
+        assert.ok(lit.data.flow);
+        const both = graph(['core', 'drivers']);
+        assert.equal(both.edges.length, 2);
+        assert.deepStrictEqual(both.edges.map(e => e.data.edge.n || 1).sort(), [1,8]);
+        for (const view of [open, folded, both]) {
+            const original = view.edges.flatMap(e => e.data.edge.members || [e.data.edge])
+                .concat(view.nodes.flatMap(n => n.data.node.internal || []));
+            assert.deepStrictEqual(original.map(e => e.id).sort(), edges.map(e => e.id).sort());
+        }
+        assert.deepStrictEqual(graph([]), open);
+    }
+    assert.equal(JSON.stringify({nodes, edges}), before);
+    console.log('ok - fold keeps every directed endpoint, underlying edge, weight, scene and selection');
 }
 
 // ---- 4. expand / collapse is reversible and the expanded view is the old full wiring ----

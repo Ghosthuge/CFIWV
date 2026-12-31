@@ -5,12 +5,11 @@
 //
 //   cfChannelEdge  cross-band edge through the gutter between two adjacent bands
 //   cfStepEdge     same-band / non-adjacent-band edge (one turn into a middle lane)
-//   cfBundleEdge   legacy double-line bundle (never produced by model.js today)
 //
 // Bundles are drawn as a double line, never dashed: dashed is reserved for motion.
 
 import React from 'react';
-import { BaseEdge, getBezierPath } from '@xyflow/react';
+import { BaseEdge } from '@xyflow/react';
 import { routeEdge } from './edgeGeometry.js';
 import { pathFromPoints } from './routing.js';
 
@@ -79,37 +78,4 @@ export function StepEdge({ id, sourceX, sourceY, targetX, targetY, sourceHandleI
     );
 }
 
-export function BundleEdge({
-    id,
-    sourceX,
-    sourceY,
-    sourcePosition,
-    targetX,
-    targetY,
-    targetPosition,
-    markerEnd,
-    markerStart,
-    style,
-    data,
-}) {
-    const [path] = getBezierPath({
-        sourceX,
-        sourceY,
-        sourcePosition,
-        targetX,
-        targetY,
-        targetPosition,
-        curvature: 0.25,
-    });
-    const stroke = (style && style.stroke) || '#b68cff';
-    return (
-        <>
-            <BaseEdge id={id} path={path} markerEnd={markerEnd} markerStart={markerStart}
-                style={{ ...style, stroke, strokeWidth: 4, fill: 'none' }} />
-            <path d={path} fill="none" stroke={BG} strokeWidth={2} />
-            <path d={path} fill="none" stroke="transparent" strokeWidth={16} />
-        </>
-    );
-}
-
-export const EDGE_TYPES = { cfChannelEdge: ChannelEdge, cfStepEdge: StepEdge, cfBundleEdge: BundleEdge };
+export const EDGE_TYPES = { cfChannelEdge: ChannelEdge, cfStepEdge: StepEdge };

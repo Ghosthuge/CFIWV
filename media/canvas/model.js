@@ -3,7 +3,7 @@
 // deterministic fallback layout used for symbols that have no saved position.
 
 import { MarkerType } from '@xyflow/react';
-import { bandInfoOf, clusterIdOf, clusterLayout, clusterTitleOf, foldGraph } from './cluster.js';
+import { bandInfoOf, clusterIdOf, clusterLayout, clusterTitleOf, edgeCount, foldGraph } from './cluster.js';
 import { handlePoint, routeStep, routeBypass, STEP_OFFSET } from './edgeGeometry.js';
 import { DEFAULT_PORT_MARGIN, segmentCollision } from './layoutMetrics.js';
 import { assignLanes, bandRectsOf, bandsHit, freeCorridors, nextCorridorOffset, routeAround, routeCrossBand } from './routing.js';
@@ -36,18 +36,6 @@ export const DETOUR_CAP_SLACK = 400;
 export function isDetourLap(length, direct, frameDiagonal) {
     return length > direct * DETOUR_CAP_RATIO + DETOUR_CAP_SLACK && length > frameDiagonal;
 }
-// L3 "whole" view: one tall card per module, components listed inside.
-export const MODULE_W = 320;
-export const MODULE_GAP = 40;
-const MODULE_HEAD = 66;
-const MODULE_ROW = 26;
-const MODULE_TAIL = 42;
-
-function moduleHeight(node) {
-    const rows = Array.isArray(node && node.components) ? node.components.length : 0;
-    return MODULE_HEAD + Math.max(1, rows) * MODULE_ROW + MODULE_TAIL;
-}
-
 const NEUTRAL_ACCENT = '#5c6675';
 
 /** `group:<id>` -> `<id>`; plain symbol -> null. */
@@ -233,8 +221,10 @@ function clusterPlacementForMissing(model, all, missingIds, posMap, baseX, baseY
 }
 
 export function buildFlowNodes(model, posMap, selectedSet, hiddenBands) {
-    const raw = Array.isArray(model && model.nodes) ? model.nodes : [];
-    const folded = foldGraph(raw, (model && model.edges) || [], hiddenBands || [], posMap);
+    return flowNodesOf(foldGraph(model?.nodes, model?.edges, hiddenBands, posMap), posMap, selectedSet);
+}
+
+function flowNodesOf(folded, posMap, selectedSet) {
     const nodes = folded.nodes;
     const flow = nodes.map((node) => {
         const point = posMap.get(node.sym) || { x: 0, y: 0 };
@@ -255,7 +245,7 @@ export function buildFlowNodes(model, posMap, selectedSet, hiddenBands) {
             type: 'cfNode',
             position: { x: stub.x, y: stub.y },
             data: { node: stub },
-            selected: false,
+            selected: Boolean(selectedSet?.has(stub.sym)),
             draggable: true,
             connectable: false,
             style: { width: NODE_W + 'px', height: NODE_H + 'px' },
@@ -374,8 +364,9 @@ export function clusterAreaNodes(flowNodes, bands) {
             selectable: false,
             connectable: false,
             deletable: false,
-            // Behind every card and edge; pan/box-select must pass through to the canvas.
-            zIndex: -1,
+            // Before the cards in DOM order. Only the title intercepts pointer
+            // events, including where an incoming route crosses the header.
+            zIndex: 0,
             // Decorative surface: never a tab stop (the BandPanel checkbox is the a11y entry).
             focusable: false,
             style: {
@@ -405,57 +396,77 @@ function edgeLabel(edge) {
     return typeof edge.label === 'string' && edge.label.length > 0 ? edge.label : undefined;
 }
 
-/**
- * L2 partition view: collapse the module-level wiring into one link per pair of architecture
- * layers (host/feature/support), while same-layer links stay inside their partition. The link
- * carries the summed weight (`14 条`), so nothing is hidden — 展开全部边 switches back to the
- * full module wiring. View-only: model/groups.yaml data is untouched.
- */
-function partitionViewEdges(nodes, edges) {
-    const bandOf = new Map(nodes.map((node) => [node.sym, clusterIdOf(node)]));
+// Compact L2 groups open partitions by band. Once a band is folded, its lines
+// must still reach *each* visible neighbour, including those in the same band.
+// Only coalesce identical directed endpoints. Never fold the same edge twice.
+function visibleLinks(nodes, folded, compact) {
+    if (!compact && !folded.stubs.length) return folded.edges;
+    const bands = new Map(nodes.map(node => [node.sym, clusterIdOf(node)]));
     const groups = new Map();
-    const inner = [];
-    for (const edge of edges) {
-        const from = bandOf.get(edge.from);
-        const to = bandOf.get(edge.to);
-        if (!from || !to || from === to || edge.declared) {
-            inner.push(edge);
+    const direct = [];
+    for (const edge of folded.edges) {
+        const from = bands.get(edge.from);
+        const to = bands.get(edge.to);
+        if (!edge.folded && (!compact || !from || !to || from === to || edge.declared)) {
+            direct.push(edge);
             continue;
         }
-        const key = JSON.stringify([from, to]);
-        if (!groups.has(key)) {
-            groups.set(key, { from, to, edges: [] });
-        }
-        groups.get(key).edges.push(edge);
+        const key = edge.folded
+            ? 'fold:' + JSON.stringify([edge.from, edge.to])
+            : 'partition:' + JSON.stringify([from, to]);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(edge);
     }
-    const out = [];
-    for (const [key, group] of groups) {
-        const total = group.edges.reduce((sum, edge) => sum + (Number.isFinite(edge.n) ? edge.n : 1), 0);
-        const representative = group.edges
-            .slice()
-            .sort((a, b) => (b.n || 1) - (a.n || 1) || (a.id < b.id ? -1 : 1))[0];
-        out.push({
-            id: 'partition:' + key,
-            from: representative.from,
-            to: representative.to,
-            kind: 'aggregate',
-            n: total,
-            label: total + ' 条',
-            members: group.edges,
+    const summaries = [];
+    for (const [id, links] of groups) {
+        const first = links[0];
+        if (first.folded && links.length === 1) {
+            direct.push(first);
+            continue;
+        }
+        const representative = first.folded ? first : links.slice().sort((a, b) =>
+            (b.n || 1) - (a.n || 1) || (a.id < b.id ? -1 : 1))[0];
+        const n = edgeCount(links);
+        summaries.push({
+            id, from: representative.from, to: representative.to,
+            kind: 'aggregate', n, label: n + ' 条',
+            folded: first.folded,
+            members: first.folded ? links.map(link => link.members[0]) : links,
         });
     }
-    out.sort((a, b) => b.n - a.n || (a.id < b.id ? -1 : 1));
-    return out.concat(inner);
+    summaries.sort((a, b) => b.n - a.n || (a.id < b.id ? -1 : 1));
+    return summaries.concat(direct);
 }
 
-/**
- * `options.compactL2` (webview only) renders the L2 partition view described above. It is not
- * a data-contract field: the canvas passes it, measurement/CLI never do.
- */
+// Visual stubs and summaries have no identity on disk. Resolve them before
+// handing selections to the host or the AI, keeping direct edits view-local.
+export function resolveSelection(nodes, edges, selection) {
+    const { nodeIds, edgeIds } = selection;
+    const stubs = nodeIds.length ? nodes.filter(n => n.data.node?.stub && nodeIds.includes(n.id)).map(n => n.data.node) : [];
+    const summaries = edgeIds.length ? edges
+        .filter(e => edgeIds.includes(e.id) && (e.data.summary || e.id.startsWith('agg:')))
+        .map(e => e.data.edge.members ? e.data.edge : { ...e.data.edge, members: [e.data.edge] }) : [];
+    if (!stubs.length && !summaries.length) return { source: selection };
+    const byId = new Map([...stubs.map(s => [s.sym, s.foldedSyms]), ...summaries.map(e => [e.id, e.members.map(m => m.id)])]);
+    const resolve = ids => [...new Set(ids.flatMap(id => byId.get(id) || [id]))];
+    return { stubs, summaries, source: { nodeIds: resolve(nodeIds), edgeIds: resolve(edgeIds) } };
+}
+
+// Nodes, routes and inspector share one projection per canvas rebuild.
+export function buildFlowGraph(model, posMap, selectedSet, hiddenBands, options = {}) {
+    const folded = foldGraph(model?.nodes, model?.edges, hiddenBands, posMap);
+    return {
+        nodes: flowNodesOf(folded, posMap, selectedSet),
+        edges: flowEdgesOf(folded, posMap, model?.level === 2 && options.compactL2),
+    };
+}
+
 export function buildFlowEdges(model, posMap, hiddenBands, options = {}) {
-    const rawEdges = Array.isArray(model && model.edges) ? model.edges : [];
-    const rawNodes = Array.isArray(model && model.nodes) ? model.nodes : [];
-    const folded = foldGraph(rawNodes, rawEdges, hiddenBands || [], posMap);
+    const folded = foldGraph(model?.nodes, model?.edges, hiddenBands, posMap);
+    return flowEdgesOf(folded, posMap, model?.level === 2 && options.compactL2);
+}
+
+function flowEdgesOf(folded, posMap, compact) {
     const nodes = folded.nodes.concat(folded.stubs);
     // Folded bands are stubs: they are real cards on screen, so their edges must be routed
     // and measured against the stub position too (React Flow renders them from stub.x/y).
@@ -464,7 +475,7 @@ export function buildFlowEdges(model, posMap, hiddenBands, options = {}) {
     for (const stub of folded.stubs) {
         edgePos.set(stub.sym, { x: stub.x, y: stub.y });
     }
-    const bands = bandRectsOf(folded.nodes, posMap);
+    const bands = bandRectsOf(nodes, edgePos);
     const corridors = freeCorridors(bands);
     // Scale of the picture on screen: the diagonal of every visible band. A route longer than
     // this is a lap around the whole diagram (see DETOUR_CAP_RATIO); with no bands there is no
@@ -496,14 +507,7 @@ export function buildFlowEdges(model, posMap, hiddenBands, options = {}) {
         cardRects.push(rect);
         cardOf.set(node.sym, rect);
     }
-    const level0 = model && model.level === 0;
-
-    // L0 is the F layer: functions calling functions, one line per call. There are no
-    // blocks here, so nothing may be folded into a "block-to-block bundle" (that belongs
-    // to L1+, where the nodes themselves are groups).
-    const compactL2 = Boolean(options.compactL2) && model && model.level === 2;
-    const visibleEdges = compactL2 ? partitionViewEdges(nodes, folded.edges) : folded.edges;
-    const bundles = [];
+    const visibleEdges = visibleLinks(nodes, folded, compact);
     // Dense frames keep the editor responsive: the greedy shape/lane search is O(E^2), so
     // beyond 120 edges it drops to the two cheapest shapes and one lane per corridor (the
     // numbers stay deterministic; only the optimisation depth changes).
@@ -1259,9 +1263,6 @@ export function buildFlowEdges(model, posMap, hiddenBands, options = {}) {
             summary: isSummaryEdge(edge),
         }));
     }
-    for (const bundle of bundles) {
-        out.push(bundleFlowEdge(bundle));
-    }
     return out;
 }
 function flowEdgeId(edge) {
@@ -1515,34 +1516,7 @@ function channelFlowEdge(edge, { bands, sourceBand, targetBand, lane, sides, ori
             label: edgeLabel(edge),
             counts: summary && edge.n ? { forward: Number(edge.n) || 1, reverse: 0 } : undefined,
         },
-        selectable: !summary,
-        deletable: false,
-    };
-}
-
-/** Block-to-block bundle: double line + `×N` (or `9 ⇄ 8`) badge, never dashed. */
-function bundleFlowEdge(bundle) {
-    const { pair, primary, reverse } = bundle;
-    const header = EDGE_STYLE.bundle;
-    const marker = { type: MarkerType.ArrowClosed, color: header.stroke, width: 16, height: 16 };
-    return {
-        id: `aggregate:${pair}`,
-        source: primary.from,
-        target: primary.to,
-        sourceHandle: 'r',
-        targetHandle: 'l',
-        type: 'cfBundleEdge',
-        className: 'cf-edge cf-edge-bundle',
-        interactionWidth: 16,
-        style: { stroke: header.stroke, strokeWidth: header.width, fill: 'none' },
-        markerEnd: marker,
-        markerStart: reverse ? marker : undefined,
-        data: {
-            summary: true,
-            label: reverse ? `${primary.count} ⇄ ${reverse.count}` : `×${primary.count}`,
-            counts: { forward: primary.count, reverse: reverse ? reverse.count : 0 },
-        },
-        selectable: false,
+        selectable: true,
         deletable: false,
     };
 }
@@ -1574,7 +1548,6 @@ function effectiveSides(edge, sides) {
  * renderer and the metrics share.
  */
 function stepFlowEdge(edge, { sides, lane, summary, route, sx = 0, tx = 0, trunkX, trunkY }) {
-    const aggregate = typeof edge.id === 'string' && edge.id.startsWith('agg:');
     const preset = EDGE_STYLE[edge.kind] || EDGE_STYLE.manual;
     const stroke = normalizeColor(edge.color) || (summary ? EDGE_STYLE.bundle.stroke : preset.stroke);
     return {
@@ -1589,7 +1562,7 @@ function stepFlowEdge(edge, { sides, lane, summary, route, sx = 0, tx = 0, trunk
         style: { stroke, strokeWidth: summary ? 1.6 : preset.width, strokeDasharray: preset.dash, fill: 'none' },
         markerEnd: { type: MarkerType.ArrowClosed, color: stroke, width: 16, height: 16 },
         data: { edge, label: edgeLabel(edge), lane: clampStepLane(lane), sx, tx, trunkX, trunkY, summary, route },
-        selectable: !aggregate && !summary,
+        selectable: true,
         deletable: false,
     };
 }

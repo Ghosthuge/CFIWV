@@ -5,5 +5,5 @@
 - 分带: entry 3 · core 2 · analysis 2
 - 模块: mod-host（entry，L1 2 / L0 8） · mod-lang（analysis，L1 2 / L0 5） · mod-facts（analysis，L1 2 / L0 7） · mod-canvas（core，L1 2 / L0 9） · mod-design（core，L1 3 / L0 11） · mod-render（entry，L1 2 / L0 7） · mod-cli（entry，L1 3 / L0 12）
 - 跨模块: 10 对 / 26 条（mod-host→mod-lang 3 · mod-host→mod-canvas 4 · mod-host→mod-design 1 · mod-host→mod-render 1 · mod-host→mod-cli 1 · mod-canvas→mod-render 1 · mod-design→mod-canvas 3 · mod-cli→mod-facts 3 · mod-cli→mod-canvas 2 · mod-cli→mod-design 7）
-- 模块内: 33 条（同 L1 22 · 同 L2 跨 L1 11）
+- 模块内: 33 条（同 L1 23 · 同 L2 跨 L1 10）
 <!-- cfiwv-facts:end -->

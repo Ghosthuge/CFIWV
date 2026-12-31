@@ -14,7 +14,6 @@ import { portPoint } from './ports.js';
 import { routeCrossBand } from './routing.js';
 
 const SMOOTHSTEP_OFFSET = 20;
-const BUNDLE_CURVATURE = 0.25;
 
 function controlOffset(distance, curvature) {
     return distance >= 0 ? 0.5 * distance * curvature : 0.5 * distance;
@@ -111,11 +110,6 @@ export function pathPointsForEdge(edge, ctx) {
             orientation: data.orientation,
         });
         return routed.points;
-    }
-    if (edge.type === 'cfBundleEdge') {
-        const c1 = controlPoint(source, 'r', target, BUNDLE_CURVATURE);
-        const c2 = controlPoint(target, 'l', source, BUNDLE_CURVATURE);
-        return sampleBezier(source, c1, c2, target);
     }
     if (edge.type === 'default' && edge.pathOptions && Number.isFinite(edge.pathOptions.curvature)) {
         const curvature = edge.pathOptions.curvature;
