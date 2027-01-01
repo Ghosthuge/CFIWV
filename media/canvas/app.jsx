@@ -291,8 +291,12 @@ export default function App() {
     /** Frame a set of symbols from stored coordinates (no dependency on node measurement). */
     const frameSyms = useCallback((syms, duration = 300, minZoom = 0.55, origin) => {
         const element = canvasRef.current;
+        const visible = new Map();
+        for (const node of nodesRef.current) {
+            for (const id of node.data.node?.foldedSyms || []) visible.set(id,node.position);
+        }
         const points = (syms || [])
-            .map((sym) => positionsRef.current.get(sym))
+            .map((sym) => visible.get(sym) || positionsRef.current.get(sym))
             .filter((point) => point && Number.isFinite(point.x) && Number.isFinite(point.y));
         if (!element || points.length === 0) {
             return;
@@ -510,7 +514,7 @@ export default function App() {
         const { nodes: nextNodes, edges: nextEdges } = buildFlowGraph(
             model, positionsRef.current, selectedRef.current, hidden, { compactL2: l2Compact },
         );
-        if (previous === model && selectionRef.current.edgeIds.length) {
+        if (previous && !switching && model.mapRoot === previous.mapRoot && selectionRef.current.edgeIds.length) {
             for (const edge of nextEdges) edge.selected = selectionRef.current.edgeIds.includes(edge.id);
         }
         setNodes(nextNodes);
@@ -668,47 +672,54 @@ export default function App() {
         });
     }, []);
 
-    // Search result -> select the node and frame it (expanding its band if folded).
-    const pickSearchResult = useCallback(
-        (id) => {
-            const modelNode = ((model && model.nodes) || []).find((node) => (node.sym || node.id) === id);
-            if (!modelNode) {
-                return;
-            }
-            const bandInfo = bandInfoOf(modelNode);
-            const bandId = bandInfo && bandInfo.id;
-            const hidden = Boolean(bandId && hiddenBands.includes(bandId));
-            if (hidden) {
-                const next = hiddenBands.filter((band) => band !== bandId);
-                setHiddenBands(next);
-                const visible = bands.filter((band) => !next.includes(band.id)).map((band) => band.id);
-                send({ type: 'setVisibleBands', visible });
-            }
-            const apply = () => {
-                selectOnly(id);
-                const point = positionsRef.current.get(id);
-                if (point) {
-                    try {
-                        rf.setCenter(point.x + NODE_W / 2, point.y + NODE_H / 2, {
-                            zoom: Math.max(0.9, rf.getZoom()),
-                            duration: motionDuration(300),
-                        });
-                    } catch {
-                        /* viewport not ready */
-                    }
-                }
-            };
-            if (hidden) {
-                setTimeout(apply, 180); // wait for the band to be unfolded and re-rendered
-            } else {
-                apply();
-            }
-        },
-        [model, hiddenBands, bands, rf, selectOnly],
-    );
+    // Use the same navigation for a search hit and the original endpoints of a
+    // folded link. Wait for the actual projection, not a guessed render delay.
+    const [destination, locate] = useState(null);
+    const pendingLine = useRef(null);
+    function reveal(syms, edge, level = model.level) {
+        if (level !== model.level) {
+            pendingLine.current = {syms, edge, level, root:model.mapRoot};
+            manualNavigation({type:'setLevel', level});
+            return;
+        }
+        const owners = new Set(model.nodes.filter(n => syms.includes(n.sym)).map(clusterIdOf));
+        const next = hiddenBands.filter(id => !owners.has(id));
+        const expandLinks = edge && !edge.declared && owners.size > 1 && model.level === 2 && l2Compact;
+        if (expandLinks) setL2Compact(false);
+        if (next.length !== hiddenBands.length) {
+            setHiddenBands(next);
+            // Persist both changes at once. An intermediate compact model would
+            // replace the newly selected edge with the old partition summary.
+            send({type:'setVisibleBands',visible:bands.map(b => b.id).filter(id => !next.includes(id)),
+                ...(expandLinks && {compact:false})});
+        } else if (expandLinks) send({type:'setCompactView', compact:false});
+        locate({syms,edge:edge?.id,level:model.level,root:model.mapRoot});
+    }
+    useEffect(() => {
+        const line = pendingLine.current;
+        if (!line || !model) return;
+        pendingLine.current = null;
+        if (model.level !== line.level || model.mapRoot !== line.root) return;
+        cancelAnimationFrame(frameRequest.current);
+        reveal(line.syms, line.edge);
+    },[model]);
+    const pickSearchResult = id => reveal([id]);
+    useEffect(() => {
+        if (!destination) return;
+        const {syms,edge,level,root} = destination;
+        if (model.level !== level || root !== model.mapRoot || (edge && !model.edges.some(e => e.id === edge)) || !syms.every(id => model.nodes.some(n => n.sym === id))) {
+            locate(null);
+            return;
+        }
+        if (!syms.every(id => nodes.some(n => n.id === id)) || (edge && !edges.some(e => e.id === edge))) return;
+        locate(null);
+        selectOnly(edge ? null : syms[0], edge);
+        frameSyms(syms, 260, edge ? 0.2 : 0.9);
+    }, [destination, model, nodes, edges, frameSyms, selectOnly]);
 
     const searchBox = (
-        <SearchBox nodes={(model && model.nodes) || []} onPick={pickSearchResult} />
+        <SearchBox key={model?.mapRoot} model={model} selection={selection} setStatus={setStatus}
+            onPick={pickSearchResult} onCard={id => openWork('library',id)} />
     );
 
     const onConnect = useCallback((connection) => {
@@ -1822,7 +1833,8 @@ export default function App() {
     }, [nodes, focus, highlightSet, explainHighlight, sceneSyms]);
 
     const displayEdges = useMemo(() => highlightSet
-        ? edges.filter(edge => matchesLink(edge, (a, b) => highlightSet.has(a) || highlightSet.has(b)) || scope?.related.has(edge.id))
+        ? edges.map(edge => matchesLink(edge, (a, b) => highlightSet.has(a) || highlightSet.has(b)) || scope?.related.has(edge.id)
+            ? edge : { ...edge, className:edge.className + ' cf-edge-muted', data:{ ...edge.data, dimmed:true } })
         : edges, [edges, highlightSet, scope]);
 
     const flowingEdges = useMemo(() => {
@@ -2317,6 +2329,7 @@ export default function App() {
                                 onDeepExplain={startCard}
                                 resolved={resolved}
                                 onLocate={pickSearchResult}
+                                onRevealLink={(edge,level) => reveal([edge.from, edge.to], edge, level)}
                                 onToggleBand={toggleBand}
                                 onWork={model?.workbench ? openWork : null}
                                 model={model}

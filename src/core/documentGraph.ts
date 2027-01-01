@@ -4,6 +4,7 @@
 // page/block locators, builds a conservative outline, and emits reference candidates. It
 // never marks an inferred relationship as confirmed and never writes groups.yaml.
 
+import { rankText } from './textMatch';
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -30,6 +31,7 @@ export interface DocumentSource {
     pages: number;
     bytes?: number;
     modifiedAt?: string;
+    revision?: string;
 }
 
 export interface DocumentNode {
@@ -133,9 +135,13 @@ function addEdge(edges: DocumentEdge[], from: string, to: string, kind: Document
     });
 }
 
+export function documentId(sourcePath:string) {
+    return stableId('doc', path.resolve(sourcePath));
+}
+
 /** Build an index from already extracted pages. This is also the parser test seam. */
 export function buildPdfIndexFromPages(sourcePath: string, pages: string[], options: PdfBuildOptions = {}): DocumentIndex {
-    const sourceId = stableId('doc', path.resolve(sourcePath));
+    const sourceId = documentId(sourcePath);
     const source: DocumentSource = {
         id: sourceId,
         path: options.root ? path.relative(options.root, path.resolve(sourcePath)).replaceAll(path.sep, '/') : path.resolve(sourcePath),
@@ -253,6 +259,16 @@ export function extractPdfPages(file: string, maxPages?: number): string[] {
     return pages.slice(0, count);
 }
 
+export function pdfRevision(file: string) {
+    const hash = crypto.createHash('sha256');
+    const fd = fs.openSync(file, 'r');
+    try {
+        const buf = Buffer.alloc(128 * 1024);
+        for (let n; (n = fs.readSync(fd, buf, 0, buf.length, null)) > 0;) hash.update(buf.subarray(0, n));
+        return hash.digest('hex');
+    } finally { fs.closeSync(fd); }
+}
+
 export function buildPdfIndex(file: string, options: PdfBuildOptions = {}): DocumentIndex {
     const absolute = path.resolve(file);
     const stat = fs.statSync(absolute);
@@ -260,6 +276,7 @@ export function buildPdfIndex(file: string, options: PdfBuildOptions = {}): Docu
     const pages = extractPdfPages(absolute, options.maxPages);
     const index = buildPdfIndexFromPages(absolute, pages, options);
     index.source.pages = pdfPageCount(absolute) ?? pages.length;
+    index.source.revision = pdfRevision(absolute);
     index.source.bytes = stat.size;
     index.source.modifiedAt = stat.mtime.toISOString();
     return index;
@@ -291,7 +308,7 @@ export function documentNodesForQuery(index: DocumentIndex, query: string): Docu
     if (!q) return [];
     const exact = index.nodes.filter((node) => [node.id, node.title, node.label].some((value) => value?.toLowerCase() === q));
     if (exact.length > 0) return exact;
-    return index.nodes.filter((node) => [node.id, node.title, node.label].some((value) => value?.toLowerCase().includes(q)));
+    return rankText(index.nodes, query, node => [node.id, node.title, node.label, node.text, node.locator?.headingPath?.join(' ')]);
 }
 
 export function writeDocumentPreview(root: string, index: DocumentIndex): string {

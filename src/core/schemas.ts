@@ -16,6 +16,7 @@
 //   - semantic rules (an edge endpoint must exist, a band must be declared, …) stay in
 //     doctorMap / validateViews / validateScenes — a schema cannot see the other files.
 
+import { moduleRoles, relationFlows } from './diagramSemantics';
 import { FRAGMENT_SCHEMA, GROUPS_SCHEMA, GROUP_STATUSES } from './groups';
 import {
     DECISION_STATUSES,
@@ -118,6 +119,7 @@ const GROUP: JsonSchema = {
         layer: { type: 'string', maxLength: 32 },
         contract: { type: 'string', maxLength: 500 },
         interfaces: { type: 'string', maxLength: 500 },
+        role: { enum:Object.keys(moduleRoles) },
         nonGoals: { type: 'string', maxLength: 500 },
         // 落地进度：design 只画了设计 / impl 写了代码 / verified 核对过；不写 = 未标注。
         status: { enum: [...GROUP_STATUSES] },
@@ -135,6 +137,7 @@ const EDGE: JsonSchema = {
         to: ID,
         label: { type: 'string' },
         kind: { enum: ['manual', 'confirmed'] },
+        flow: { enum:Object.keys(relationFlows) },
         color: { type: 'string' },
         fromHandle: HANDLE,
         toHandle: HANDLE,
@@ -196,6 +199,14 @@ const CONCEPT: JsonSchema = {
     properties: {
         id: SHORT_ID, title: TITLE, description: NOTE,
         kind: { enum: Object.keys(knowledgeKinds) },
+        citation: {
+            type:'object', required:['revision','relation'], additionalProperties:false,
+            properties: {
+                revision:{type:'string',pattern:'^[a-f0-9]{64}$'}, relation:{enum:['related','supports','refutes']},
+                offset:{type:'integer',minimum:0,maximum:33554432},
+                pointer:{type:'string',maxLength:2000}, from:ID, to:ID,
+            },
+        },
         ...Object.fromEntries(Object.entries(knowledgeFields).map(([key, maxLength]) => [key, { type: 'string', maxLength }])),
         refs: { type: 'array', items: ID, maxItems: 100 },
         x: OFFSET, y: OFFSET,

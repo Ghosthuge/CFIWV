@@ -12,6 +12,11 @@ const relations = [
 const data = { groups, functions: [], relations, framework: { modules, crossPairs: [{ from: 'a', to: 'b', count: 2 }] } };
 const index = architectureIndex(data);
 assert.deepStrictEqual(index.pairs.get(pairKey('group:a', 'group:b')).links, relations);
+const bundle = links => architectureIndex({...data,relations:links}).pairs.get(pairKey('group:a','group:b'));
+assert.equal(bundle(relations).caption,undefined,'heterogeneous relations do not take the first label');
+assert.equal(bundle(relations.map(l=>({...l,flow:'data'}))).flow,'data');
+assert.equal(bundle([{...relations[0],flow:'data'},relations[1]]).flow,undefined);
+assert.equal(bundle([...relations,{from:'group:a',to:'group:b',flow:'depends'}]).flow,'depends');
 const at = (syms, flow = []) => stepFocus(index, { syms, flow });
 assert.deepStrictEqual([...at(['group:unit-a', 'a2']).focus], ['group:a']);
 assert.strictEqual(at(['a1', 'a2'], [['a1', 'a2']]).flows.size, 0);

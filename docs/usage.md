@@ -72,7 +72,11 @@ cfiwv map schema --root <项目>                               # .cfiwv/*.yaml �
 cfiwv map check --root <项目> --code <项目> [--verify-lines]  # 结构门禁（可 --json / --baseline / --stamp）
 cfiwv map facts --root <项目> [--out FILE] [--check FILE]     # 计数/分带/模块对/边拆分事实块（声明边与 L0 边分列）
 cfiwv map refs --ref <group:id|function:…|concept:…> [--json]   # 谁引用了它（组成员 + 图边）
-cfiwv map anchor --file <文件> --key <字段或标题> [--json]      # 定位文档/JSON/报告中的证据行
+cfiwv map anchor --file <文件> --key <字段或标题> [--json]      # 列出重名键及各自的路径
+cfiwv map anchor --file data.json --pointer /frames/1/LEN --json
+cfiwv map anchor --file board.md --text 上电使能延迟 --similar --json  # 近似段落，省略 --similar 则按行查原文
+cfiwv map group set mod-store --role storage                   # 预演，核对后加 --write
+cfiwv map edge set group:api group:store --flow data           # 保留原标签和证据
 cfiwv modules suggest --root <项目> [--write]                 # 模块建议（默认 dry-run，--write 才落盘）
 cfiwv map overview --root <项目> [--format mermaid|json]      # 零依赖架构总览
 cfiwv map export --format json --root <项目> --out /tmp/map.json

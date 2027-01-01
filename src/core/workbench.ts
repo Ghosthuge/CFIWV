@@ -9,10 +9,13 @@ import { decisionShapeIssues, requirementShapeIssues } from './requirements';
 import { buildCanvasModel } from './canvasModel';
 import { mapFactsForDoc } from './mapFacts';
 import { checkStep, normalizeProposal, type Scope } from './increment';
+import { isModuleRole, isRelationFlow } from './diagramSemantics';
+import { projectFile, verifyCitation, type Citation } from './evidence';
 import { knowledgeKinds, knowledgeFields } from './knowledgeGraph';
 
 interface Concept extends Partial<Record<keyof typeof knowledgeFields, string>> {
     kind?: keyof typeof knowledgeKinds;
+    citation?: Citation;
     id: string;
     title: string;
     description: string;
@@ -84,8 +87,25 @@ function number(value: unknown, min = 0, max = 20000) {
     return value;
 }
 function concept(raw: unknown): Concept {
-    const c = row(raw, 'id title description refs x y width height kind ' + Object.keys(knowledgeFields).join(' '));
+    const c = row(raw, 'id title description refs x y width height kind citation ' + Object.keys(knowledgeFields).join(' '));
     const extra: Partial<Concept> = {};
+    if (c.citation !== undefined) {
+        const binding = row(c.citation,'revision pointer offset relation from to');
+        const {revision, relation} = binding;
+        check(c.kind === 'source' && typeof revision === 'string' && /^[a-f0-9]{64}$/.test(revision), '无效的资料版本');
+        check(relation === 'related' || relation === 'supports' || relation === 'refutes', '未知的证据关系');
+        check(!!c.source && !!c.reasoning, '缺少来源或引文');
+        check(relation === 'related' || (Array.isArray(c.refs) && c.refs.length), '支持或反驳必须有引用对象');
+        const citation: Citation = {revision, relation};
+        if (binding.offset !== undefined) citation.offset = number(binding.offset,0,32*1024*1024);
+        if (binding.pointer !== undefined) citation.pointer = text(binding.pointer,'JSON Pointer',2000);
+        if (binding.from !== undefined || binding.to !== undefined) {
+            citation.from = text(binding.from,'起点');
+            citation.to = text(binding.to,'终点');
+            check(Array.isArray(c.refs) && c.refs.includes(citation.from) && c.refs.includes(citation.to), '引用缺少连线端点');
+        }
+        extra.citation = citation;
+    }
     if (c.kind !== undefined) {
         check(typeof c.kind === 'string' && Object.hasOwn(knowledgeKinds, c.kind), '未知知识类型');
         extra.kind = c.kind as Concept['kind'];
@@ -232,22 +252,13 @@ function source(root: string, doc: CanvasDoc, sym: string) {
 
 export function cardLocation(root:string, doc:CanvasDoc, id:string) {
     const card = knowledge(doc.knowledge).concepts.find(c => c.id === id);
+    if (card?.citation) verifyCitation(root,card);
     const match = card?.source?.match(/^(.+):([1-9]\d*)-([1-9]\d*)$/);
     check(match, '知识卡没有项目内来源');
     const abs = projectFile(root,match[1]);
     const line = Number(match[2]), end = Number(match[3]);
     check(Number.isSafeInteger(end) && end >= line, '无效的来源行号');
     return {abs,line,end};
-}
-
-function projectFile(root:string, file:string | undefined) {
-    check(file && !path.isAbsolute(file) && !file.split(/[\\/]/).includes('..'), '无效源码路径');
-    const abs = fs.realpathSync(path.resolve(root, file));
-    const rel = path.relative(fs.realpathSync(root), abs);
-    check(rel && !rel.startsWith('..') && !path.isAbsolute(rel), '源码在工作区外');
-    const stat = fs.statSync(abs);
-    check(stat.isFile() && stat.size <= 8 * 1024 * 1024, '源码不存在或超过 8 MiB');
-    return abs;
 }
 
 function projectText(root:string, file:string | undefined) {
@@ -281,12 +292,26 @@ export function inspectWalk(root: string, doc: CanvasDoc, id: string) {
     };
 }
 
-export function knowledgeIssues(doc: CanvasDoc, root?: string) {
+// Use the same projected edges as the canvas, including group-level aggregates.
+function hasDirection(doc: CanvasDoc, from:string, to:string) {
+    const level = doc.groups.find(g => 'group:' + g.id === from)?.level ?? 0;
+    return buildCanvasModel({...doc,level,layout:{}}).edges.some(e => e.from === from && e.to === to);
+}
+
+export function knowledgeIssues(doc: CanvasDoc, root?: string, mapRoot = root) {
     const errors: string[] = [],
         warnings: string[] = [];
     try {
         const k = knowledge(doc.knowledge);
         errors.push(...references(doc, k));
+        const pdfDigests = new Map<string,string>();
+        if (mapRoot) for (const card of k.concepts) {
+            if (!card.citation) continue;
+            const {from,to} = card.citation;
+            if (from && to && !hasDirection(doc,from,to)) warnings.push(card.id + ' · 原方向的连线已不存在，请核对引用');
+            try { verifyCitation(mapRoot,card,pdfDigests); }
+            catch (error) { warnings.push(card.id + ' · ' + (error as Error).message); }
+        }
         const cached = new Map<string, { revision: string; count: number }>();
         if (root)
             for (const p of k.paths) {
@@ -328,7 +353,7 @@ export function workbenchModel(doc: CanvasDoc) {
         framework: doc.groups.some(g => g.level === 2) ? mapFactsForDoc(doc) : undefined,
         requirements: doc.requirements ?? [],
         decisions: doc.decisions ?? [],
-        relations: doc.edges.map(({ from, to, label, rationale }) => ({ from, to, label, rationale })),
+        relations: doc.edges.map(({ from, to, label, rationale, flow, evidence }) => ({ from, to, label, rationale, flow, evidence })),
         functions: doc.nodes.map((sym) => ({ sym, label: doc.symbols[sym]?.label ?? sym, file: doc.symbols[sym]?.file, line: doc.symbols[sym]?.line, note: doc.symbols[sym]?.note })),
     };
 }
@@ -348,9 +373,7 @@ export function acceptProposal(root: string, expected: string, actions: unknown,
             const matches = (e: { from:string; to:string }) => e.from === scope.anchor && e.to === scope.to;
             const card = k.concepts.find(c => 'concept:' + c.id === scope.anchor);
             if (!card?.refs.includes(scope.to) && !k.links.some(matches)) {
-                const level = doc.groups.find(g => 'group:' + g.id === scope.anchor)?.level ?? 0;
-                const { edges } = buildCanvasModel({ ...doc, level, layout: {} });
-                check(edges.some(matches), '所选方向没有对应的连线，请重新选择');
+                check(hasDirection(doc,scope.anchor,scope.to), '所选方向没有对应的连线，请重新选择');
             }
         }
     }
@@ -411,7 +434,8 @@ export function acceptProposal(root: string, expected: string, actions: unknown,
                 check(!doc.groups.some((g) => g.id === id), '组已存在 ' + id);
                 const base = { id, title, status: 'design' as const, members: [] as string[] };
                 if (op === 'module') {
-                    row(a, 'id title description interfaces nonGoals band');
+                    row(a, 'id title description interfaces nonGoals band role');
+                    check(a.role === undefined || isModuleRole(a.role), '未知模块角色');
                     const band = optional(a.band) || doc.bands?.[0]?.id || 'feature';
                     check(
                         (doc.bands?.map((b) => b.id) ?? ['host', 'feature', 'support']).includes(band),
@@ -421,6 +445,7 @@ export function acceptProposal(root: string, expected: string, actions: unknown,
                         ...base,
                         level: 2,
                         description: text(a.description, '职责'),
+                        ...(a.role && {role:a.role}),
                         interfaces: text(a.interfaces, '接口'),
                         nonGoals: text(a.nonGoals, '不做的事'),
                         ...(doc.bands ? { band } : { layer: band }),
@@ -449,6 +474,13 @@ export function acceptProposal(root: string, expected: string, actions: unknown,
             case 'concept':
             case 'reviseConcept': {
                 const c = concept(a);
+                if (c.citation) {
+                    verifyCitation(root,c);
+                    if (c.citation.from && c.citation.to) {
+                        const {from, to} = c.citation;
+                        check(hasDirection(doc,from,to), '找不到原方向的连线');
+                    }
+                }
                 const index = k.concepts.findIndex((x) => x.id === c.id);
                 check(op === 'concept' ? index < 0 : index >= 0, '概念 ID 已存在或需要新建');
                 if (index < 0) k.concepts.push(c);
@@ -501,7 +533,9 @@ export function acceptProposal(root: string, expected: string, actions: unknown,
                 break;
             }
             case 'link': {
-                const l = link(a);
+                const {flow, ...fields} = a;
+                check(flow === undefined || isRelationFlow(flow), '未知架构关系');
+                const l = link(fields);
                 for (const ref of [l.from, l.to]) {
                     check(
                         ref.startsWith('concept:') ||
@@ -511,11 +545,12 @@ export function acceptProposal(root: string, expected: string, actions: unknown,
                     );
                 }
                 if (l.from.startsWith('concept:') || l.to.startsWith('concept:')) {
+                    check(!flow, '知识关系使用原有标签');
                     check(!k.links.some((x) => x.from === l.from && x.to === l.to && x.label === l.label), '概念关系重复');
                     k.links.push(l);
                 } else {
                     check(!doc.edges.some((e) => e.from === l.from && e.to === l.to), '边已存在');
-                    doc.edges.push({ ...l, kind: 'manual' });
+                    doc.edges.push({ ...l, kind: 'manual', ...(flow && {flow}) });
                 }
                 break;
             }

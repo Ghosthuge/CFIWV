@@ -255,6 +255,17 @@
             "type": "string",
             "maxLength": 500
           },
+          "role": {
+            "enum": [
+              "actor",
+              "client",
+              "service",
+              "library",
+              "storage",
+              "external",
+              "device"
+            ]
+          },
           "nonGoals": {
             "type": "string",
             "maxLength": 500
@@ -302,6 +313,14 @@
             "enum": [
               "manual",
               "confirmed"
+            ]
+          },
+          "flow": {
+            "enum": [
+              "call",
+              "data",
+              "event",
+              "depends"
             ]
           },
           "color": {

@@ -3,6 +3,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { send } from './bridge.js';
+import { pairKey, relationIndex } from './architecture.js';
 import { edgeCount } from './cluster.js';
 import { accentOf, groupIdOf, normalizeColor } from './model.js';
 
@@ -825,7 +826,30 @@ function Overview({ model, selection }) {
 }
 
 // Folded partitions and grouped wires are view objects, never edit targets.
-function RelationInspector({ model, resolved, onLocate, onToggleBand }) {
+function RelationInspector({ model, resolved, onLocate, onRevealLink, onToggleBand, onWork }) {
+    const info = React.useMemo(() => model.workbench && model.level > 0
+        ? relationIndex(model.workbench,model.nodes) : null, [model]);
+    const sourceName = sym => info.groups.get(sym)?.title || info.functions.get(sym)?.label || sym;
+    function sources(edge) {
+        if (!info) return null;
+        const items = (info.links.get(pairKey(edge.from,edge.to)) || [])
+            .filter(e => e.from !== edge.from || e.to !== edge.to);
+        if (!items.length) return null;
+        return <details className="cf-link-sources">
+            <summary>底层来源 · {items.length}</summary>
+            {items.map(e => {
+                const level = info.groups.get(e.from)?.level ?? 0;
+                const same = level === (info.groups.get(e.to)?.level ?? 0);
+                const caption = sourceName(e.from) + ' → ' + sourceName(e.to);
+                return <div key={pairKey(e.from,e.to)}>
+                    {same ? <button title="进入原始连线所在层" onClick={() => onRevealLink({
+                        from:e.from, to:e.to, id:'edge:' + e.from + '->' + e.to, declared:true,
+                    },level)}>{caption}</button> : caption}
+                    <small>{[e.label,e.rationale,e.evidence].filter(Boolean).join(' · ')}</small>
+                </div>;
+            })}
+        </details>;
+    }
     const names = new Map(model.nodes.map(n => [n.sym, n.label || n.baseLabel || n.sym]));
     const endpoint = sym => <button type="button" title={'定位 ' + sym} onClick={() => onLocate(sym)}>{names.get(sym) || sym}</button>;
     function list(title, links) {
@@ -836,7 +860,12 @@ function RelationInspector({ model, resolved, onLocate, onToggleBand }) {
                 <summary>{title} · {count} 条{links.length > 1 && count > links.length && '（' + links.length + ' 对端点）'}</summary>
                 {links.map(edge => <div key={edge.id}>
                     {endpoint(edge.from)} → {endpoint(edge.to)}
+                    {!resolved.summaries.some(s => s.id === edge.id && !s.folded) &&
+                        <button className="cf-reveal-link" type="button" onClick={() => onRevealLink(edge)}>定位原线</button>}
                     <small>{edge.label || edge.rationale}{edge.n > 1 && edge.label !== edge.n + ' 条' ? ' ×' + edge.n : ''}</small>
+                    {sources(edge)}
+                    {model.workbench?.concepts.filter(c => c.citation?.from === edge.from && c.citation.to === edge.to)
+                        .map(c => <button key={c.id} onClick={() => onWork('library','concept:'+c.id)}>资料 · {c.title} →</button>)}
                 </div>)}
             </details>
         );
@@ -856,8 +885,8 @@ function RelationInspector({ model, resolved, onLocate, onToggleBand }) {
     </aside>;
 }
 
-export default function Inspector({ model, selection, resolved, onLocate, onToggleBand, onEnter, onExplain, onWork, onCard, onDeepExplain, scenes, onScene }) {
-    if (resolved?.stubs) return <RelationInspector {...{model, resolved, onLocate, onToggleBand}} />;
+export default function Inspector({ model, selection, resolved, onLocate, onRevealLink, onToggleBand, onEnter, onExplain, onWork, onCard, onDeepExplain, scenes, onScene }) {
+    if (resolved?.stubs) return <RelationInspector {...{model, resolved, onLocate, onRevealLink, onToggleBand, onWork}} />;
     const nodes = (model && Array.isArray(model.nodes) && model.nodes) || [];
     const edges = (model && Array.isArray(model.edges) && model.edges) || [];
     const selectedNodes = nodes.filter((node) => selection.nodeIds.indexOf(node.sym) >= 0);
@@ -883,6 +912,7 @@ export default function Inspector({ model, selection, resolved, onLocate, onTogg
     const cards = one ? model.workbench?.concepts.filter(c => {
         const refs = Array.isArray(c.refs) ? c.refs : [];
         if (!singleEdge) return refs.includes(anchor);
+        if (c.citation?.from) return c.citation.from === singleEdge.from && c.citation.to === singleEdge.to;
         const edgeRef = 'edge:' + singleEdge.from + '->' + singleEdge.to;
         return refs.includes(edgeRef) || (refs.includes(singleEdge.from) && refs.includes(singleEdge.to));
     }) || [] : [];
@@ -918,7 +948,7 @@ export default function Inspector({ model, selection, resolved, onLocate, onTogg
                     {!!cards.length && <details key={anchor} open={cards.length<=3}>
                         <summary>{singleEdge ? '同时引用两端' : '相关知识卡'} · {cards.length}</summary>
                         {cards.map(c => <button key={c.id} className="cf-btn" onClick={() => onWork('library', 'concept:' + c.id)}>
-                            {c.title} →
+                            {c.citation ? ({related:"资料",supports:"支持",refutes:"反驳"}[c.citation.relation] + " · ") : ""}{c.title} →
                         </button>)}
                     </details>}
                 </section>}

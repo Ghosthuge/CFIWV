@@ -77,6 +77,7 @@ const server = await startServer(work);
 const port = await freePort();
 const profile = mkdtempSync(path.join(os.tmpdir(), 'cfiwv-edge-'));
 const browser = spawn(browserPath, [
+    '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
     '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check',
     `--remote-debugging-port=${port}`, '--window-size=1600,1000', `--user-data-dir=${profile}`,
     server.url,
@@ -143,6 +144,16 @@ async function waitFor(label, expression, timeout = 8000) {
         await sleep(100);
     }
     throw new Error(`timeout waiting for ${label}`);
+}
+
+// Independent scenarios should not inherit a previous model's viewport,
+// keyboard focus or pending scene transition. Check errors before every reset.
+async function freshCanvas(name) {
+    const errors = await evaluate("document.getElementById('err').textContent");
+    check(name+'无运行时错误',!errors.trim(),errors.slice(0,200));
+    await evaluate('window.__previousPage = true');
+    await send('Page.reload');
+    await waitFor('fresh canvas', "!window.__previousPage && !!document.querySelector('.cf-app') && window.__msgs?.some(m=>m.type==='ready')");
 }
 
 async function post(model) {
@@ -368,10 +379,31 @@ try {
         const paths = await evaluate('Array.from(document.querySelectorAll(".react-flow__edge-path"), p => p.getAttribute("d"))');
         check('C2 共享分区的两个目标均可见', new Set(paths).size === 2 && paths.every(Boolean) &&
             ['功能模块','第二模块','流出','3 条','注册'].every(t => info.includes(t)), JSON.stringify({info, paths}));
-        await doubleClickAt(stub.x, stub.y);
-        await waitFor('compact restored', "document.querySelector('[data-sym=\"group:mod-host\"]') && document.querySelectorAll('.react-flow__edge-path').length === 1");
+        const reveal = await rectOf('.cf-reveal-link',1);
+        await clickAt(reveal.x,reveal.y,1);
+        await waitFor('reveal original edge', "document.querySelector('[data-sym=\"group:mod-host\"]') && document.querySelectorAll('.react-flow__edge-path').length === 2 && !!document.querySelector('.react-flow__edge.selected')");
+        check('C2 定位原线展开两端并只选中该边', (await messages('selectionChanged')).at(-1).edgeIds.join()==='second');
     });
 
+    await step('汇总来源切层',async () => {
+        await post({...l2,hiddenBands:['layer:host'],workbench:{revision:'sources',functions:fixture.nodes,
+            groups:[{id:'mod-host',level:2,members:[A]},{id:'mod-feature',level:2,members:[B]}],
+            relations:fixture.edges, concepts:[], links:[], paths:[], requirements:[],decisions:[],issues:{errors:[]}}});
+        const stub = await rectOf('[data-sym="band:layer:host"]');
+        await clickAt(stub.x,stub.y);
+        await waitFor('folded evidence', "!!document.querySelector('.cf-link-sources summary')");
+        const summary = await rectOf('.cf-link-sources summary');
+        await clickAt(summary.x,summary.y);
+        const target = await rectOf('.cf-link-sources button');
+        await clickAt(target.x,target.y);
+        check('折叠后底层来源可请求原始层',(await messages('setLevel')).at(-1)?.level===0);
+        await post({...fixture,hiddenBands:['g1']});
+        await waitFor('original line in L0', "!!document.querySelector('.react-flow__edge.selected')");
+        check('来源跳转后展开 L0 折叠并选中原始方向', (await messages('selectionChanged')).at(-1).edgeIds.join()===fixture.edges[0].id);
+    });
+
+    // Reset the camera after intentionally centering the revealed endpoints.
+    await post(l1);
     await post(l2);
     await step('C2 全部折叠用 __all-hidden__ 哨兵，双击折叠的分区可展开', async () => {
         for (const band of ['layer:host', 'layer:feature', 'layer:support']) {
@@ -1761,6 +1793,7 @@ try {
         );
     });
 
+    await freshCanvas('画布和场景');
     await step('协作台：概念映射、路径、设计提案和键盘隔离', async () => {
         await post({ ...exitModelL0, workbench: {
             revision: 'v1', groups: [], functions: [{sym:S3,label:'three',line:5}],
@@ -1878,6 +1911,39 @@ try {
         await waitFor('back to library', "!!document.querySelector('.wk-library')", 3000);
         await pressEscape();
     });
+    await freshCanvas('工作台');
+    await step('source search', async () => {
+        await post({...uxModel, mapRoot:'demo', workbench:{revision:'docs',groups:[],concepts:[],paths:[],
+            relations:[],links:[],functions:uxModel.nodes,requirements:[],decisions:[],issues:{errors:[]}}});
+        await waitFor('source mode', "!!document.querySelector('.cf-search-mode')");
+        await waitFor('source node visible', "getComputedStyle(document.querySelector('[data-sym=\""+S2+"\"]')).visibility==='visible'");
+        await clickCss('[data-sym="'+S2+'"]');
+        await waitFor('source target selected', "!!document.querySelector('[data-sym=\""+S2+"\"].cf-card-selected')");
+        await clickCss('.cf-search-mode');
+        await send('Input.insertText',{text:'上电使能延迟'});
+        await waitFor('query', "window.__msgs.some(m=>m.type==='searchSources'&&m.query==='上电使能延迟')");
+        const req=(await messages('searchSources')).at(-1);
+        const hit={text:'上电使能后至少延迟 20 ms。',source:'test.md:3-4',score:72,revision:'a'.repeat(64)};
+        const reply = msg => evaluate('window.postMessage('+JSON.stringify(msg)+",'*')");
+        const count=(await messages('acceptProposal')).length;
+        await reply({type:'sourceResults',requestId:req.requestId,notices:[],hits:[hit]});
+        await waitFor('approximate source', "document.querySelector('.cf-search-item')?.innerText.includes('近似')");
+        await clickCss('.cf-search-item');
+        await waitFor('quote preview',"!!document.querySelector('.cf-source-preview textarea')");
+        await setViewport(760);
+        await waitFor('narrow preview', "(()=>{const r=document.querySelector('.cf-search-results').getBoundingClientRect();return r.left>=0 && r.right<=innerWidth;})()");
+        await clearViewport();
+        await sleep(240);
+        await evaluate("(()=>{const el=document.querySelector('.cf-source-preview textarea');el.focus();el.setSelectionRange(5,15);document.dispatchEvent(new Event('selectionchange'));})()");
+        await waitFor('selection',"document.querySelector('.cf-source-preview').innerText.includes('已选 10 字')");
+        check('预览和摘选不写入',count===(await messages('acceptProposal')).length);
+        await clickCss('.cf-source-preview .cf-btn-primary');
+        const saved=(await messages('acceptProposal')).at(-1);
+        check('确认引用附原始目标、摘录与版本',saved.revision==='docs' && saved.scope?.anchor===S2 &&
+            saved.actions[0].reasoning===hit.text.slice(5,15) && saved.actions[0].citation.revision===hit.revision && saved.actions[0].citation.offset===5, JSON.stringify(saved));
+        await reply({type:'citationSaved',requestId:saved.citationRequest});
+        await waitFor('saved', "!document.querySelector('.cf-source-preview')");
+    });
     await step('framework', async () => {
         await post({ ...fixture,
             architectureObjects:[{id:'config',title:'配置管理',kind:'subsystem',scope:'demo',status:'partial'}],
@@ -1891,25 +1957,28 @@ try {
             revision:'layout', concepts:[], groups:[
                 {id:'front',level:2,title:'入口',members:['group:io'],description:'接收请求'},
                 {id:'io',level:1,title:'输入验证',members:[A]},
-                {id:'store',level:2,title:'存储',members:['group:db'],description:'按需读取数据'},
+                {id:'store',role:'storage',level:2,title:'存储',members:['group:db'],description:'按需读取数据'},
                 {id:'db',level:1,title:'读写',members:[B]},
             ], framework:{
                 summary:'接收请求并读取配置',
                 bands:[{id:'entry',title:'接入层'},{id:'base',title:'基础层'}],
                 modules:[{id:'front',title:'入口',band:'entry'},{id:'store',title:'存储',band:'base'}],
                 crossPairs:[{from:'front',to:'store',count:2}],
-            }, functions:fixture.nodes, paths:[], relations:[{from:'group:front',to:'group:store',label:'读写配置',rationale:'保存设置'},{from:A,to:B,label:'读取配置文件'}], links:[], requirements:[], decisions:[], issues:{errors:[]},
+            }, functions:fixture.nodes, paths:[], relations:[{from:'group:front',to:'group:store',flow:'data',label:'读写配置',rationale:'保存设置'},{from:A,to:B,label:'读取配置文件'}], links:[], requirements:[], decisions:[], issues:{errors:[]},
         }});
         await clickCss('[data-action=workbench]');
         await waitFor('framework modules',"document.querySelectorAll('.arch-module').length === 2");
         check('架构首屏收起对象映射，卡片直接显示职责', await evaluate(
             "!!document.querySelector('.cf-abstract-objects:not([open])') && document.querySelector('.arch-purpose')?.innerText === '接收请求'"));
+        check('架构显示已标注角色与关系图例', await evaluate(
+            "document.querySelector('.arch-role')?.textContent==='存储' && document.querySelector('.arch-key [data-flow=data]')?.innerText==='数据' && !!document.querySelector('.arch-wires g[data-flow=data]')"));
         await clickCss('.cf-abstract-objects summary');
         check('展开后可按名称找到原始映射', await evaluate(
             "document.querySelector('.cf-abstract-objects button[title=\"group:store\"]')?.innerText.includes('存储')"));
         await clickCss('.cf-abstract-objects summary');
         const start = await rectOf('.arch-module');
         check('按项目布局横排模块', (await rectOf('.arch-module',1)).y===start.y);
+        await waitFor('measured architecture link', "!!document.querySelector('.arch-edge')");
         await clickCss('.arch-edge');
         check('聚合边显示真实两端与依赖说明',await evaluate("document.querySelector('.cf-tier-info').innerText.includes('读取配置文件')"));
         await clickText('.cf-tier-info button','返回起点');
@@ -2146,6 +2215,7 @@ try {
         check('自由查看后退出还原原层', (await setLevels()).slice(start).join() === '1,0,1,0');
         await post(exitModelL0);
     });
+    await freshCanvas('场景和切层');
     await step('折叠卡片和标题整体移动', async () => {
         await post(l1);
         const layout = {[S1]:{x:0,y:0}, [S2]:{x:260,y:40}, [S3]:{x:580,y:0}};

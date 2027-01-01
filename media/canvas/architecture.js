@@ -4,31 +4,48 @@ import { bandHits, pathSegments } from './routing.js';
 
 export const pairKey = (from, to) => JSON.stringify([from, to]);
 
-export function architectureIndex(data) {
+// The overview and the folded-link inspector resolve the very same ownership tree.
+export function relationIndex(data, roots) {
     const groups = new Map(data.groups.map((g) => ['group:' + g.id, g]));
     const owners = new Map();
-    const modules = data.framework.modules.map((m) => ({ ...m, sym: 'group:' + m.id }));
     function visit(ref, root) {
         if (owners.has(ref)) return;
         owners.set(ref, root);
         for (const id of groups.get(ref)?.members || []) visit(id, root);
     }
-    for (const { sym } of modules) visit(sym, sym);
+    for (const {sym} of roots) visit(sym, sym);
+    const links = new Map();
+    for (const e of data.relations) {
+        const from = owners.get(e.from), to = owners.get(e.to);
+        if (!from || !to || from === to) continue;
+        const key = pairKey(from,to);
+        if (!links.has(key)) links.set(key,[]);
+        links.get(key).push(e);
+    }
+    return {groups, owners, links, functions:new Map(data.functions.map(f => [f.sym,f]))};
+}
+
+export function architectureIndex(data) {
+    const modules = data.framework.modules.map((m) => ({ ...m, sym: 'group:' + m.id }));
+    const {groups, owners, links, functions} = relationIndex(data, modules);
     const pairs = new Map(
         data.framework.crossPairs.map(({ from, to, count }) => {
             const a = 'group:' + from,
                 b = 'group:' + to;
             const key = pairKey(a, b);
-            return [key, { key, from: a, to: b, count, links: [] }];
+            return [key, { key, from: a, to: b, count, links: links.get(key) || [] }];
         }),
     );
-    for (const e of data.relations) {
-        const pair = pairs.get(pairKey(owners.get(e.from), owners.get(e.to)));
-        if (!pair) continue;
-        pair.links.push(e);
-        if (pair.from === e.from && pair.to === e.to) pair.authored = e;
+    for (const pair of pairs.values()) {
+        pair.authored = pair.links.find(e => e.from === pair.from && e.to === pair.to);
+        // An authored module edge is authoritative. Never promote the first
+        // arbitrary child link to the meaning of an entire bundle.
+        const same = field => pair.links.length && pair.links.every(l => l[field] === pair.links[0][field])
+            ? pair.links[0][field] : undefined;
+        pair.flow = pair.authored?.flow || same('flow');
+        pair.caption = pair.authored?.label || same('label');
     }
-    return { modules, groups, owners, pairs, bands: data.framework.bands, functions: new Map(data.functions.map((f) => [f.sym, f])) };
+    return { modules, groups, owners, pairs, bands: data.framework.bands, functions };
 }
 
 // A highlighted arrow must be both an explicit step flow and an existing
@@ -81,20 +98,43 @@ export function architectureLayout(index, grid, available) {
     const rects = [...boxes.values()];
     const routes = [];
     const labels = [];
+    // Parallel wires can have different targets. Prefer a free track before
+    // reusing one, keeping reciprocal directions on opposite sides.
+    const occupied = new Map();
+    function tracks(points) {
+        return pathSegments(points).map(([a,b]) => {
+            const horizontal = a.y === b.y;
+            const [lo,hi] = (horizontal ? [a.x,b.x] : [a.y,b.y]).sort((x,y) => x-y);
+            return {line: horizontal ? 'y'+a.y : 'x'+a.x, lo, hi};
+        });
+    }
+    const cost = path => tracks(path).reduce((n,{line,lo,hi}) => n + (occupied.get(line) || [])
+        .reduce((sum,s) => sum + Math.max(0,Math.min(s.hi,hi)-Math.max(s.lo,lo)),0),0);
     for (const edge of index.pairs.values()) {
         const a = boxes.get(edge.from),
             b = boxes.get(edge.to);
         if (!a || !b) continue;
         const twoWay = index.pairs.has(pairKey(edge.to, edge.from));
         const offset = twoWay ? (edge.from < edge.to ? -13 : 13) : 0;
-        const points = route(a, b, rects, offset);
+        const shifts = twoWay ? [offset, Math.sign(offset)*6] : [0,-12,12,-6,6];
+        let points, best = Infinity;
+        for (const shift of shifts) {
+            const path = route(a,b,rects,shift);
+            const overlap = cost(path);
+            if (overlap < best) { points = path; best = overlap; }
+            if (!best) break;
+        }
+        for (const track of tracks(points)) {
+            if (!occupied.has(track.line)) occupied.set(track.line,[]);
+            occupied.get(track.line).push(track);
+        }
         const spans = pathSegments(points);
         const [p, q] = spans[Math.floor(spans.length / 2)];
         const x = (p.x + q.x) / 2,
             y = (p.y + q.y) / 2;
         // Prefer an uncluttered wire to a caption that covers a card or another label.
         const label =
-            !twoWay &&
+            !twoWay && x >= 44 && x <= width-44 &&
             !labels.some((l) => Math.abs(l.x - x) < 88 && Math.abs(l.y - y) < 23) &&
             !bandHits(
                 [

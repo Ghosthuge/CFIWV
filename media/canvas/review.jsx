@@ -131,6 +131,9 @@ export function ReviewRow({ data, action, change, checked, toggle, options, remo
                 <div>{action.id || [action.from, action.label, action.to].join(' → ')}</div>
             ) : (
                 Object.entries(action).map(([key, value]) => {
+                    if (key === 'citation') return null;
+                    if (action.citation && ['kind','source','reasoning'].includes(key))
+                        return <div key={key} className="wk-note">{labels[key]} · {value}</div>;
                     if (key === 'op' || (compact && ['title','description','width','height','x','y'].includes(key))) return null;
                     if (key === 'refs' && Array.isArray(value))
                         return (

@@ -29,6 +29,8 @@ import { projectGroupsForRoot } from '../src/core/groupProjection';
 import { buildCanvasModel } from '../src/core/canvasModel';
 import { buildMapSnapshot, MAP_EXPORT_SCHEMA } from '../src/core/mapSnapshot';
 import { mapReferenceReport } from '../src/core/knowledgeGraph';
+import { textRevision } from '../src/core/evidence';
+import { keyAnchors, findPassages } from '../src/core/anchors';
 import { workbenchModel } from '../src/core/workbench';
 import { loadCanvasDoc, loadMapDoc, groupsPath, groupStatusCounts, groupStatusIssues, isGroupRef, groupRefId } from '../src/core/groups';
 import type { GroupBox } from '../src/core/groups';
@@ -333,7 +335,7 @@ const MAP_USAGE = [
     '            [--format dot|svg|mermaid|json] [--out FILE] [--refresh] [--json]',
     '  cfiwv map doctor [--root DIR] [--json]      # 跨文件 id 一致性（groups/layout/view/scenes）',
     '  cfiwv map refs --ref ID [--root DIR] [--json]    # 直接映射、反向引用与间接使用',
-    '  cfiwv map anchor --file FILE (--key KEY | --text TEXT) [--root DIR] [--json]',
+    '  cfiwv map anchor --file FILE (--key KEY | --pointer /PATH | --text TEXT [--similar]) [--root DIR] [--json]',
     '                     # 在文档/JSON/文本中定位可复用的证据行（只读）',
     '  cfiwv map facts [--root DIR] [--json] [--out FILE] [--check FILE]',
     '                     # 自动生成事实块（计数/分带/模块对/跨模块与模块内边）；--check 对比报告里的 facts 区块',
@@ -407,11 +409,11 @@ const MAP_USAGE = [
     '  cfiwv map symbol list|get|add|set|rm [<sym>] [--kind K] [--label L] [--note N] [--file F] [--line N] [--write] [--fragment maps/<x>.yaml] [--json]',
     '  cfiwv map node list|add|rm [<id>] [--group <id>] [--label L] [--note N] [--file F] [--line N] [--kind K] [--write] [--fragment maps/<x>.yaml] [--json]',
     '                add 只要求唯一 id；其他字段都是可选属性',
-    '  cfiwv map group list|get|add|set|rm [<id>] [--title T] [--level N] [--desc D] [--layer L] [--write] [--fragment maps/<x>.yaml] [--json]',
+    '  cfiwv map group list|get|add|set|rm [<id>] [--title T] [--level N] [--desc D] [--layer L] [--role ROLE] [--write] [--fragment maps/<x>.yaml] [--json]',
     '      [--contract C] [--interfaces I] [--nonGoals N]   # 设计态字段（L1 写 contract，L2 写 interfaces/nonGoals）',
     '      [--status design|impl|verified]                  # 这个模块/构件落地到哪一步（不写 = 未标注）',
     '  cfiwv map group list-members|add-member|rm-member <id> [<ref>] [--write] [--fragment maps/<x>.yaml] [--json]',
-    '  cfiwv map edge list|get|add|set|rm [<from>] [<to>] [--kind K] [--label L] [--evidence file:line] [--from-handle H] [--to-handle H] [--write] [--fragment maps/<x>.yaml] [--json]',
+    '  cfiwv map edge list|get|add|set|rm [<from>] [<to>] [--kind K] [--label L] [--flow FLOW] [--evidence file:line] [--from-handle H] [--to-handle H] [--write] [--fragment maps/<x>.yaml] [--json]',
     '  cfiwv map band list|get|add|set|rm [<id>] [--title T] [--order N] [--write] [--json]',
     '      # --fragment 不影响 band：band 只能声明在主文件 groups.yaml 中',
     '  cfiwv map alias list|get|add|set|rm [<name>] [<target>] [--write] [--fragment maps/<x>.yaml] [--json]',
@@ -1532,6 +1534,7 @@ function cmdMapGroup(root: string, args: ParsedArgs): number {
                         if (item.description) log(`      desc=${item.description}`);
                         if (item.contract) log(`      contract=${item.contract}`);
                         if (item.interfaces) log(`      interfaces=${item.interfaces}`);
+                        if (item.role) log('  role=' + item.role);
                         if (item.nonGoals) log(`      nonGoals=${item.nonGoals}`);
                     }
                 }
@@ -1556,6 +1559,7 @@ function cmdMapGroup(root: string, args: ParsedArgs): number {
                 if (item.layer) log(`  layer=${item.layer}`);
                 if (item.contract) log(`  contract=${item.contract}`);
                 if (item.interfaces) log(`  interfaces=${item.interfaces}`);
+                if (item.role) log('  role=' + item.role);
                 if (item.nonGoals) log(`  nonGoals=${item.nonGoals}`);
                 if (item.status) log(`  status=${item.status}`);
                 log(`  members=${item.members.join(', ') || '(none)'}`);
@@ -1565,7 +1569,7 @@ function cmdMapGroup(root: string, args: ParsedArgs): number {
         if (action === 'add') {
             const id = args.rest[1];
             if (!id) {
-                fail('usage: cfiwv map group add <id> --title T [--level N] [--desc D] [--layer L]'
+                fail('usage: cfiwv map group add <id> --title T [--level N] [--desc D] [--layer L] [--role ROLE]'
                     + ' [--contract C] [--interfaces I] [--nonGoals N] [--status design|impl|verified] [--write]');
             }
             const title = flag(args, 'title');
@@ -1579,6 +1583,7 @@ function cmdMapGroup(root: string, args: ParsedArgs): number {
                 contract?: string;
                 interfaces?: string;
                 nonGoals?: string;
+                role?: string;
                 status?: string;
             } = { title };
             if (flag(args, 'level') !== undefined) fields.level = Number(flag(args, 'level'));
@@ -1586,6 +1591,7 @@ function cmdMapGroup(root: string, args: ParsedArgs): number {
             if (flag(args, 'layer') !== undefined) fields.layer = flag(args, 'layer');
             if (flag(args, 'contract') !== undefined) fields.contract = flag(args, 'contract');
             if (flag(args, 'interfaces') !== undefined) fields.interfaces = flag(args, 'interfaces');
+            if (flag(args,'role') !== undefined) fields.role = flag(args,'role');
             if (flag(args, 'nonGoals') !== undefined) fields.nonGoals = flag(args, 'nonGoals');
             if (flag(args, 'status') !== undefined) fields.status = flag(args, 'status');
             const report = editor.addGroup(id, fields, write);
@@ -1599,7 +1605,7 @@ function cmdMapGroup(root: string, args: ParsedArgs): number {
         if (action === 'set') {
             const id = args.rest[1];
             if (!id) {
-                fail('usage: cfiwv map group set <id> [--title T] [--level N] [--desc D] [--layer L]'
+                fail('usage: cfiwv map group set <id> [--title T] [--level N] [--desc D] [--layer L] [--role ROLE]'
                     + ' [--contract C] [--interfaces I] [--nonGoals N] [--status design|impl|verified] [--write]');
             }
             const write = has(args, 'write');
@@ -1611,6 +1617,7 @@ function cmdMapGroup(root: string, args: ParsedArgs): number {
                 contract?: string;
                 interfaces?: string;
                 nonGoals?: string;
+                role?: string;
                 status?: string;
             } = {};
             if (flag(args, 'title') !== undefined) fields.title = flag(args, 'title');
@@ -1619,6 +1626,7 @@ function cmdMapGroup(root: string, args: ParsedArgs): number {
             if (flag(args, 'layer') !== undefined) fields.layer = flag(args, 'layer');
             if (flag(args, 'contract') !== undefined) fields.contract = flag(args, 'contract');
             if (flag(args, 'interfaces') !== undefined) fields.interfaces = flag(args, 'interfaces');
+            if (flag(args,'role') !== undefined) fields.role = flag(args,'role');
             if (flag(args, 'nonGoals') !== undefined) fields.nonGoals = flag(args, 'nonGoals');
             if (flag(args, 'status') !== undefined) fields.status = flag(args, 'status');
             const report = editor.setGroup(id, fields, write);
@@ -1710,6 +1718,7 @@ function cmdMapEdge(root: string, args: ParsedArgs): number {
                         const parts = [`${item.from} -> ${item.to}`];
                         if (item.kind) parts.push(`kind=${item.kind}`);
                         if (item.label) parts.push(`label=${item.label}`);
+                        if (item.flow) log('  flow=' + item.flow);
                         if (item.evidence) parts.push(`evidence=${item.evidence}`);
                         log(`  ${parts.join('  ')}`);
                     }
@@ -1733,6 +1742,7 @@ function cmdMapEdge(root: string, args: ParsedArgs): number {
                 log(`  to=${item.to}`);
                 if (item.kind) log(`  kind=${item.kind}`);
                 if (item.label) log(`  label=${item.label}`);
+                if (item.flow) log('  flow=' + item.flow);
                 if (item.evidence) log(`  evidence=${item.evidence}`);
             }
             return 0;
@@ -1740,12 +1750,13 @@ function cmdMapEdge(root: string, args: ParsedArgs): number {
         if (action === 'add') {
             const from = args.rest[1];
             const to = args.rest[2];
-            if (!from || !to) fail('usage: cfiwv map edge add <from> <to> [--kind K] [--label L] [--evidence file:line] [--from-handle H] [--to-handle H] [--write]');
+            if (!from || !to) fail('usage: cfiwv map edge add <from> <to> [--kind K] [--label L] [--flow FLOW] [--evidence file:line] [--from-handle H] [--to-handle H] [--write]');
             const write = has(args, 'write');
-            const fields: { kind?: string; label?: string; fromHandle?: string; toHandle?: string; evidence?: string } = {};
+            const fields: { kind?: string; flow?: string; label?: string; fromHandle?: string; toHandle?: string; evidence?: string } = {};
             if (flag(args, 'kind') !== undefined) fields.kind = flag(args, 'kind');
             if (flag(args, 'label') !== undefined) fields.label = flag(args, 'label');
             if (flag(args, 'evidence') !== undefined) fields.evidence = flag(args, 'evidence');
+            if (flag(args,'flow') !== undefined) fields.flow = flag(args,'flow');
             if (flag(args, 'from-handle') !== undefined) fields.fromHandle = flag(args, 'from-handle');
             if (flag(args, 'to-handle') !== undefined) fields.toHandle = flag(args, 'to-handle');
             const report = editor.addEdge(from, to, fields, write);
@@ -1759,12 +1770,13 @@ function cmdMapEdge(root: string, args: ParsedArgs): number {
         if (action === 'set') {
             const from = args.rest[1];
             const to = args.rest[2];
-            if (!from || !to) fail('usage: cfiwv map edge set <from> <to> [--kind K] [--label L] [--evidence file:line] [--from-handle H] [--to-handle H] [--write]');
+            if (!from || !to) fail('usage: cfiwv map edge set <from> <to> [--kind K] [--label L] [--flow FLOW] [--evidence file:line] [--from-handle H] [--to-handle H] [--write]');
             const write = has(args, 'write');
-            const fields: { kind?: string; label?: string; fromHandle?: string; toHandle?: string; evidence?: string } = {};
+            const fields: { kind?: string; flow?: string; label?: string; fromHandle?: string; toHandle?: string; evidence?: string } = {};
             if (flag(args, 'kind') !== undefined) fields.kind = flag(args, 'kind');
             if (flag(args, 'label') !== undefined) fields.label = flag(args, 'label');
             if (flag(args, 'evidence') !== undefined) fields.evidence = flag(args, 'evidence');
+            if (flag(args,'flow') !== undefined) fields.flow = flag(args,'flow');
             if (flag(args, 'from-handle') !== undefined) fields.fromHandle = flag(args, 'from-handle');
             if (flag(args, 'to-handle') !== undefined) fields.toHandle = flag(args, 'to-handle');
             const report = editor.setEdge(from, to, fields, write);
@@ -2215,38 +2227,32 @@ function cmdMapAnchor(root: string, args: ParsedArgs): number {
     const fileArg = flag(args, 'file');
     const key = flag(args, 'key');
     const text = flag(args, 'text');
-    if (!fileArg || (!key && !text) || (key && text)) {
-        fail('usage: cfiwv map anchor --file FILE (--key KEY | --text TEXT) [--root DIR] [--json]');
+    const pointer = flag(args, 'pointer');
+    if (!fileArg || [key, text, pointer].filter(Boolean).length !== 1 || (has(args,'similar') && !text)) {
+        fail('usage: cfiwv map anchor --file FILE (--key KEY | --pointer /PATH | --text TEXT [--similar]) [--root DIR] [--json]');
     }
     const file = path.isAbsolute(fileArg) ? fileArg : path.resolve(root, fileArg);
     if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
         fail(`map anchor: 文件不存在或不是普通文件：${file}`);
     }
-    const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
-    const escaped = (key ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const matches = lines.flatMap((line, index) => {
-        const trimmed = line.trim();
-        const found = key
-            ? trimmed.includes(key)
-                || trimmed.includes(`'${key}'`)
-                || new RegExp(`(?:^|[\\s,])${escaped}\\s*:`).test(trimmed)
-                || new RegExp(`^#{1,6}\\s+${escaped}(?:\\s|$)`, 'i').test(trimmed)
-            : line.includes(text);
-        return found ? [{ line:index + 1, text:line }] : [];
-    });
+    const content = fs.readFileSync(file, 'utf8');
+    const matches = !text ? keyAnchors(content, file, key, pointer)
+        : has(args,'similar') ? findPassages(content, file, text)
+        : content.split(/\r?\n/).flatMap((line,i) => line.includes(text) ? [{line:i+1, end:i+1, text:line, pointer:undefined}] : []);
     const relative = path.relative(root, file) || path.basename(file);
     if (has(args, 'json')) {
         log(JSON.stringify({
             schema:'cfiwv-anchor/1',
             file:relative,
-            query:key ? { key } : { text },
+            revision:textRevision(content),
+            query:key ? { key } : pointer ? {pointer} : { text },
             matches,
         }, null, 2));
     } else if (matches.length) {
         log(`cfiwv map anchor · ${relative} · ${matches.length} 个候选`);
-        for (const match of matches) log(`${relative}:${match.line}: ${match.text.trim()}`);
+        for (const match of matches) log(`${relative}:${match.line}: ${(match.pointer ? match.pointer + ' · ' : '') + match.text.trim()}`);
     } else {
-        log(`cfiwv map anchor · ${relative} · 未找到「${key ?? text}」`);
+        log(`cfiwv map anchor · ${relative} · 未找到「${key ?? pointer ?? text}」`);
     }
     return matches.length ? 0 : 1;
 }

@@ -46,3 +46,15 @@ const nodes = [
     assert.strictEqual(searchNodes(many, 'fn').length, 12);
     console.log('ok - results are limited');
 }
+
+// Titles split by PDF layout, approximate descriptions and exact symbols.
+{
+    const entries = [
+        {sym:'first',label:'ＰＣＩｅ\n接口',description:'上电使能后至少延迟 20 ms。'},
+        {sym:'second',label:'first'},
+    ];
+    assert.equal(searchNodes(entries,'first')[0].id,'first');
+    assert.equal(searchNodes(entries,'pcie 接口')[0].id,'first');
+    assert.equal(searchNodes(entries,'上电使能延迟')[0].why,'相似文字');
+    assert.deepEqual(searchNodes(entries,'上电使能延迟 10 ms'),[]);
+}

@@ -37,6 +37,8 @@ async function main() {
         entryPoints: [entry],
         bundle: true,
         platform: 'node',
+        // Bundle static imports instead of jsonc-parser's UMD factory and dynamic require.
+        alias: { 'jsonc-parser': 'jsonc-parser/lib/esm/main.js' },
         format: 'cjs',
         target: 'node18',
         outfile: path.join(outDir, 'cfiwv.js'),

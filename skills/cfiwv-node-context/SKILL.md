@@ -19,6 +19,11 @@ For a “CFIWV 单步补图” request, follow the [single-step scope](../shared
 Use the specified object and direct evidence only. Write only the specified proposal file when requested. Leave the map unchanged and stop.
 Resolve a token below only if one was supplied. Do not start the write workflow for this request.
 
+When a claim depends on a document, use the existing excerpt first. Search only the
+relevant local source if necessary. Follow the [citation rules](../shared/00-运行环境与命令速查.md#知识卡与映射)
+for exact fields, versioned quotes and directed edges. Similarity only ranks candidates.
+Preserve uncertainty if the source changed or the passage is ambiguous.
+
 ## Step 1 — resolve the token (always)
 
 **Always pass `--root <target>` on every `cfiwv` command.** `cfiwv context` without

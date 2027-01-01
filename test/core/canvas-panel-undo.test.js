@@ -199,6 +199,28 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 900));
     assert.deepStrictEqual(last('knowledgeSelection').cards,[{title:'定义',kind:'definition',reasoning:'A\nB',source:'notes.txt:1-2'}]);
     assert.strictEqual(fs.readFileSync(groupsFile, 'utf8'),beforeCapture);
     custom.dispose();
+    await send({type:'searchSources',requestId:'search',query:'A',reset:true});
+    assert.strictEqual(last('sourceResults').requestId,'search');
+    vscodeStub.window.visibleTextEditors = [vscodeStub.window.activeTextEditor];
+    vscodeStub.window.activeTextEditor.document.getText = selection => selection ? 'B' : 'A\nB\n';
+    vscodeStub.window.activeTextEditor.selection = {isEmpty:false,start:{line:1},end:{line:1,character:1}};
+    await send({type:'searchSources',requestId:'selected',query:''});
+    assert.equal(last('sourceResults').hits[0].source,'notes.txt:2-2');
+    assert.equal(last('sourceResults').hits[0].text,'B');
+    await send({type:'searchSources',requestId:'search2',query:'A'});
+    const [hit] = last('sourceResults').hits;
+    assert.equal(hit.source,'notes.txt:1-2');
+    const request = {type:'acceptProposal',mapRoot:tmp,citationRequest:'cite',revision:last('canvas').model.workbench.revision,
+        scope:{intent:'concept',anchor:'group:mod-run'},actions:[{op:'concept',kind:'source',title:'原文',
+            reasoning:'B',source:hit.source,citation:{revision:hit.revision,relation:'related'}}]};
+    await assert.rejects(send({...request,mapRoot:'wrong-root'}),/项目已切换/);
+    await send(request);
+    assert.strictEqual(last('citationSaved').requestId,'cite');
+    assert.deepStrictEqual(last('canvas').model.workbench.concepts.at(-1).refs,['group:mod-run']);
+    await send({type:'undo'});
+    assert.strictEqual(last('canvas').model.workbench.concepts.length,1);
+    vscodeStub.window.visibleTextEditors = [];
+    console.log('ok - citation respects bound root, selection and undo');
     const {cardLocation} = require('../../src/core/workbench');
     const locate = source => cardLocation(tmp,{ knowledge:{concepts:[{id:'q',title:'Q',refs:[],x:0,y:0,source}]}},'q');
     assert.deepStrictEqual(locate('notes.txt:1-2'),{abs:fs.realpathSync(file),line:1,end:2});

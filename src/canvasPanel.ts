@@ -81,6 +81,7 @@ import {
     type NodeContextPayload,
 } from './mcp/nodeContext';
 import { writeSelection as writeSelectionFiles } from './mcp/selection';
+import { projectFile, searchSources, sourceLocation, textRevision, verifyCitation } from './core/evidence';
 import { workbenchModel, acceptProposal, inspectWalk, cardLocation, revisionOf, moduleStub } from './core/workbench';
 import { isStepReplyId, stepReplyPath, stepGuidePath } from './core/increment';
 import { findCfiwvRoots, resolveCfiwvRoot, isCfiwvRoot } from './core/workspaceRoot';
@@ -125,7 +126,8 @@ const EDIT_MESSAGES = new Set<string>([
 ]);
 
 type IncomingMessage =
-    | { type: 'acceptProposal'; revision: string; actions: unknown; scope?: import('./core/increment').Scope }
+    | { type:'searchSources'; requestId:string; query:string; choose?:boolean; reset?:boolean }
+    | { type: 'acceptProposal'; citationRequest?:string; mapRoot?:string; revision: string; actions: unknown; scope?: import('./core/increment').Scope }
     | { type: 'draftScene'; draft: SceneDraft; revision?: string }
     | { type: 'cardSource'; id:string }
     | { type: 'walkEvidence'; id: string; step?: number }
@@ -166,7 +168,7 @@ type IncomingMessage =
     | { type: 'leaveGroup' }
     | { type: 'gotoGroup'; groupId?: string }
     | { type: 'setLevel'; level?: number; parentGroupId?: string }
-    | { type: 'setVisibleBands'; visible?: string[]; folded?: string[] }
+    | { type: 'setVisibleBands'; visible?: string[]; folded?: string[]; compact?: boolean }
     | { type: 'setCompactView'; compact?: boolean }
     | { type: 'saveImage'; dataUrl?: string; name?: string }
     | { type: 'renderView'; sceneId?: string; stepIndex?: number; kind?: string; viewId?: string }
@@ -279,6 +281,7 @@ export class CanvasPanel implements vscode.Disposable {
             this.boundRoot = undefined;
             this.webviewReady = false;
             this.pendingCards = [];
+            this.chosenSource = undefined;
             this.cancelStepReplyWatch();
             this.clearMapWatchers();
             // A closed canvas has no selection: MCP must answer "not selected", not a stale node.
@@ -290,7 +293,7 @@ export class CanvasPanel implements vscode.Disposable {
             void this.onMessage(message).catch((err) => {
                 const text = err instanceof Error ? err.message : String(err);
                 this.output?.appendLine(`[canvas] message ${message.type} failed: ${text}`);
-                void this.panel?.webview.postMessage({ type: 'workError', text, action: message.type, ...(message.type === 'propose' && {replyId:message.replyId}) });
+                void this.panel?.webview.postMessage({ type: 'workError', text, action: message.type, ...(message.type === 'acceptProposal' && {citationRequest:message.citationRequest}), ...(message.type === 'propose' && {replyId:message.replyId}) });
                 // A refused include-boundary write must be visible, not a silent no-op.
                 if (err instanceof MapWriteError) {
                     void vscode.window.showWarningMessage(`CFIWV: ${text}`);
@@ -883,6 +886,8 @@ export class CanvasPanel implements vscode.Disposable {
     }
 
     private webviewReady = false;
+    private sourceQuery = 0;
+    private chosenSource?: {root:string; file:string};
     private pendingCards: { title: string; reasoning: string; source: string; kind?: string }[] = [];
 
     captureKnowledge(): void | Promise<void> {
@@ -1167,7 +1172,7 @@ export class CanvasPanel implements vscode.Disposable {
         if (this.loadError) {
             model.loadError = this.loadError;
         }
-        Object.assign(model, { workbench: workbenchModel(this.doc) });
+        Object.assign(model, { mapRoot: this.workspaceRoot(), workbench: workbenchModel(this.doc) });
         void this.panel.webview.postMessage({ type: 'canvas', model });
         const rootText = this.boundRoot || '未绑定';
         const statusText = this.loadError
@@ -1223,10 +1228,78 @@ export class CanvasPanel implements vscode.Disposable {
                 }
                 return;
             }
+            case 'searchSources': {
+                const {query, requestId} = message;
+                if (typeof query !== 'string' || query.length > 256 || typeof requestId !== 'string') return;
+                try {
+                    const generation = ++this.sourceQuery;
+                    const stale = () => generation !== this.sourceQuery || this.workspaceRoot() !== root;
+                    if (message.reset) this.chosenSource = undefined;
+                    if (message.choose) {
+                        const picked = await vscode.window.showOpenDialog({
+                            defaultUri:vscode.Uri.file(root), canSelectMany:false, canSelectFolders:false,
+                            openLabel:'在这份项目资料中搜索',
+                        });
+                        if (stale()) return;
+                        if (picked?.[0]) {
+                            const file = this.relPath(root, picked[0].fsPath);
+                            projectFile(root,file,/\.pdf$/i.test(file) ? Infinity : undefined);
+                            this.chosenSource = {root,file};
+                        }
+                    }
+                    const chosen = this.chosenSource?.root === root ? this.chosenSource.file : undefined;
+                    const documents = [...(vscode.workspace.textDocuments ?? []),
+                        ...(vscode.window.visibleTextEditors ?? []).map(e => e.document)];
+                    const opened = documents.filter(d => d.uri.scheme === 'file' && !d.isClosed)
+                        .map(d => this.relPath(root,d.uri.fsPath))
+                        .filter(file => !file.startsWith('../') && !path.isAbsolute(file) && !file.startsWith('.cfiwv/'));
+                    const linked = Object.values(this.doc.symbols).filter(s => s.evidenceKind).map(s => s.file);
+                    const sources = workbenchModel(this.doc).concepts.map(c => sourceLocation(c.source)?.file);
+                    const files = [...opened,...linked,...sources].filter((file): file is string => !!file);
+                    const result = await searchSources(root,files,query,chosen,stale);
+                    if (stale()) return;
+                    // A visible editor selection is already an explicit passage.
+                    // Offer it before typing a query. Saving still checks the file on disk.
+                    if (!query) for (const {document,selection} of vscode.window.visibleTextEditors ?? []) {
+                        if (!selection || selection.isEmpty || document.isDirty || document.uri.scheme !== 'file') continue;
+                        const file = this.relPath(root,document.uri.fsPath);
+                        if (!opened.includes(file) || (chosen && file !== chosen)) continue;
+                        try { projectFile(root,file); } catch { continue; }
+                        const raw = document.getText(selection).replace(/\r\n/g,'\n');
+                        const text = raw.trim();
+                        if (!text || text.length > 8000) continue;
+                        const end = selection.end.line + (selection.end.character ? 1 : 0);
+                        result.hits.push({file,source:file+':'+(selection.start.line+1)+'-'+end,text,
+                            revision:textRevision(document.getText()),heading:'编辑器选区',score:100,
+                            offset:(selection.start.character ?? 0) + raw.indexOf(text)});
+                    }
+                    const dirty = new Set(documents.filter(d => d.isDirty).map(d => this.relPath(root,d.uri.fsPath)));
+                    if (dirty.size && (chosen ? dirty.has(chosen) : files.some(file => dirty.has(file)))) {
+                        result.hits = result.hits.filter(h => !dirty.has(h.file));
+                        result.notices.unshift('已跳过有未保存修改的文本，保存后可重新搜索');
+                    }
+                    if (query && chosen && /\.pdf$/i.test(chosen) && !result.hits.some(h => h.file === chosen))
+                        result.notices.unshift('PDF 没有命中。首次使用请先运行 cfiwv document index --file "' + chosen + '" --write');
+                    void this.panel?.webview.postMessage({type:'sourceResults',requestId,chosen,...result});
+                } catch (err) {
+                    void this.panel?.webview.postMessage({type:'sourceResults',requestId,hits:[],notices:[(err as Error).message]});
+                }
+                return;
+            }
             case 'acceptProposal': {
+                if (message.citationRequest && message.mapRoot !== root) throw new Error('项目已切换，请重新选择来源');
                 if (this.loadError || message.revision !== revisionOf(this.doc)) throw new Error('请刷新并检查地图版本');
+                if (Array.isArray(message.actions)) for (const action of message.actions) {
+                    const file = action?.citation && typeof action.source === 'string' && sourceLocation(action.source)?.file;
+                    if (file && vscode.workspace.textDocuments?.some(d => d.isDirty && this.relPath(root,d.uri.fsPath) === file))
+                        throw new Error('来源有未保存的修改，请保存后核对');
+                }
                 acceptProposal(root, message.revision, message.actions, message.scope);
                 this.reload();
+                if (message.citationRequest) {
+                    void this.panel?.webview.postMessage({type:'citationSaved', requestId:message.citationRequest});
+                    return;
+                }
                 const pathOnly = Array.isArray(message.actions) && message.actions.every(action => action.op === 'review');
                 void this.panel?.webview.postMessage({ type: 'proposalSaved', pathOnly, scoped: !!message.scope });
                 return;
@@ -1252,13 +1325,30 @@ export class CanvasPanel implements vscode.Disposable {
                 return;
             }
             case 'cardSource': {
+                const card = workbenchModel(this.doc).concepts.find(c => c.id === message.id);
+                const loc = sourceLocation(card?.source);
+                if (card?.citation && loc?.page) {
+                    verifyCitation(root,card);
+                    const uri = vscode.Uri.file(projectFile(root,loc.file,Infinity)).with({fragment:'page=' + loc.page});
+                    await vscode.commands.executeCommand('vscode.open', uri, {viewColumn:vscode.ViewColumn.Beside,preview:true});
+                    return;
+                }
                 const {abs,line,end} = cardLocation(root,this.doc,message.id);
                 const document = await vscode.workspace.openTextDocument(vscode.Uri.file(abs));
                 if (end > document.lineCount) throw new Error('来源行号已越界，请重新核对资料');
+                if (card?.citation && document.isDirty) throw new Error('来源有未保存的修改，请保存后核对');
+                const range = new vscode.Range(line-1,0,end-1,document.lineAt(end-1).text.length);
+                const quote = card?.citation && card.reasoning;
+                const excerpt = quote && document.getText(range).replace(/\r\n/g,'\n');
+                const offset = card?.citation?.offset ?? (excerpt && quote ? excerpt.indexOf(quote) : -1);
+                const point = (count:number) => {
+                    const parts = (excerpt || '').slice(0,count).split('\n');
+                    return new vscode.Position(line + parts.length - 2,parts.at(-1)!.length);
+                };
                 await vscode.window.showTextDocument(document, {
                     viewColumn: this.panel?.viewColumn === vscode.ViewColumn.One ? vscode.ViewColumn.Beside : vscode.ViewColumn.One,
                     preview:true, preserveFocus:true,
-                    selection:new vscode.Range(line-1,0,end-1,document.lineAt(end-1).text.length),
+                    selection:quote && offset >= 0 ? new vscode.Range(point(offset),point(offset+quote.length)) : range,
                 });
                 return;
             }
@@ -1487,6 +1577,10 @@ export class CanvasPanel implements vscode.Disposable {
                 return;
             }
             case 'setVisibleBands': {
+                if (typeof message.compact === 'boolean') {
+                    this.view.compact ??= {};
+                    this.view.compact[String(this.level)] = message.compact;
+                }
                 const visible = (message.visible ?? []).filter((id): id is string => typeof id === 'string');
                 if (visible.length > 0) {
                     this.view.visible[String(this.level)] = visible;

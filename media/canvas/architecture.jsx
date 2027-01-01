@@ -2,9 +2,23 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { architectureIndex, architectureLayout, stepFocus } from './architecture.js';
 import { pathFromPoints } from './routing.js';
 import { COLORS } from './viewLayout.js';
+import { moduleRoles, relationFlows } from '../../src/core/diagramSemantics';
 import { send } from './bridge.js';
 
 const brief = (text) => ([...text].length > 7 ? [...text].slice(0, 6).join('') + '…' : text);
+
+const icons = {
+    actor: 'M8 8a3 3 0 1 1 0-6 3 3 0 1 1 0 6M2 15a6 5 0 0 1 12 0',
+    client: 'M1 2h14v9H1z M8 11v3 M5 14h6',
+    service: 'M1 2h14v5H1z M1 9h14v5H1z M4 4.5h1 M4 11.5h1',
+    storage: 'M2 4a6 2.5 0 1 0 12 0 6 2.5 0 1 0-12 0 M2 4v8a6 2.5 0 0 0 12 0V4 M2 8a6 2.5 0 0 0 12 0',
+    device: 'M3 3h10v10H3z M6 6h4v4H6z M1 6h2 M1 10h2 M13 6h2 M13 10h2 M6 1v2 M10 1v2 M6 13v2 M10 13v2',
+    library: 'M2 2h3v12H2z M6 2h3v12H6z M10 3l3-1 2 11-3 1z',
+    external: 'M8 3H2v11h11V8 M8 8l6-6 M9 2h5v5',
+};
+function Role({role}) {
+    return role && <b className="arch-role"><svg viewBox="0 0 16 16" aria-hidden="true"><path d={icons[role]}/></svg>{moduleRoles[role]}</b>;
+}
 
 function Diagram({ index, bands, grid, active, pair, highlight, pick, open, choose, position }) {
     const viewport = useRef(null);
@@ -33,6 +47,8 @@ function Diagram({ index, bands, grid, active, pair, highlight, pick, open, choo
     }, [boxes, focus, width, position]);
     const selected = highlight?.focus ?? new Set(pair ? [pair.from, pair.to] : active ? [active] : []);
     const neighbors = new Set(selected);
+    const [all, showAll] = useState(false);
+    const dense = routes.length > 14;
     const lines = [];
     for (const route of routes) {
         const { edge } = route;
@@ -43,11 +59,18 @@ function Diagram({ index, bands, grid, active, pair, highlight, pick, open, choo
         }
         // Dense maps start with the selected neighborhood. All pairs remain
         // inspectable from their endpoints without moving any module.
-        if (routes.length <= 14 || lit) lines.push({ ...route, lit });
+        if (!dense || all || lit) lines.push({ ...route, lit });
     }
     const name = (ref) => index.groups.get(ref)?.title || ref;
     const connect = (e) => name(e.from) + ' → ' + name(e.to);
     return (
+        <>
+        <div className="arch-key">
+            <span>{boxes.size} 模块 · {dense && !all ? lines.length + ' / ' : ''}{routes.length} 对关系</span>
+            {[...new Set(routes.map(r => r.edge.flow))].map(flow =>
+                <span key={flow || 'neutral'} data-flow={flow}><i/>{relationFlows[flow] || '其他关系'}</span>)}
+            {dense && <button aria-pressed={all} onClick={() => showAll(!all)}>{all ? '只看相邻' : '显示全部连线'}</button>}
+        </div>
         <div className="arch-scroll" ref={viewport}>
             <div
                 className="arch-board"
@@ -59,10 +82,9 @@ function Diagram({ index, bands, grid, active, pair, highlight, pick, open, choo
                 {layout.regions.map(({ band, ...bounds }) => (
                     <div
                         key={band}
-                        aria-hidden="true"
                         className="arch-region"
                         style={{ ...bounds, '--tone': COLORS[bands.findIndex((b) => b.id === band) % COLORS.length] }}
-                    />
+                    ><span>{bands.find(b => b.id === band)?.title || band}</span></div>
                 ))}
                 <svg width={layout.width} height={layout.height} className="arch-wires">
                     {lines
@@ -73,14 +95,14 @@ function Diagram({ index, bands, grid, active, pair, highlight, pick, open, choo
                             const angle = (Math.atan2(end.y - start.y, end.x - start.x) * 180) / Math.PI;
                             const path = pathFromPoints(points, 7);
                             return (
-                                <g key={edge.key} data-lit={lit} data-muted={!!selected.size && !lit} onClick={() => choose(edge)}>
+                                <g key={edge.key} data-flow={edge.flow} data-lit={lit} data-muted={!!selected.size && !lit} onClick={() => choose(edge)}>
                                     <path d={path} className="arch-hit" />
-                                    <path d={path} />
+                                    <path className="arch-line" d={path} />
                                     <path
                                         d="M-8 -4L-1 0L-8 4"
                                         transform={'translate(' + end.x + ' ' + end.y + ') rotate(' + angle + ')'}
                                     />
-                                    <title>{connect(edge)}</title>
+                                    <title>{[connect(edge),relationFlows[edge.flow],edge.caption,edge.count + ' 条关系'].filter(Boolean).join(' · ')}</title>
                                 </g>
                             );
                         })}
@@ -88,7 +110,8 @@ function Diagram({ index, bands, grid, active, pair, highlight, pick, open, choo
                 {index.modules.map((m) => {
                     const box = boxes.get(m.sym),
                         b = bands.findIndex((item) => item.id === m.band);
-                    const description = index.groups.get(m.sym)?.description;
+                    const {description,role} = index.groups.get(m.sym) || {};
+                    const grouped = layout.regions.some(region => region.band === m.band);
                     const purpose = description?.trim().split(/[。；\n]/, 1)[0];
                     const children =
                         index.groups
@@ -100,7 +123,7 @@ function Diagram({ index, bands, grid, active, pair, highlight, pick, open, choo
                         <button
                             className="arch-module"
                             key={m.sym}
-                            data-module={m.sym}
+                            data-module={m.sym} data-role={role}
                             style={{
                                 left: box.minX,
                                 top: box.minY,
@@ -114,7 +137,7 @@ function Diagram({ index, bands, grid, active, pair, highlight, pick, open, choo
                             onDoubleClick={() => open(m.sym)}
                             title={[m.title, description, ...children].filter(Boolean).join('\n')}
                         >
-                            <small>{bands[b]?.title || '未分区'}</small>
+                            {(!grouped || role) && <small><Role role={role}/>{!grouped && (bands[b]?.title || '未分区')}</small>}
                             <strong>{m.title}</strong>
                             {tall ? (
                                 children.slice(0, 3).map((c, i) => <span key={i}>{c}</span>)
@@ -131,10 +154,10 @@ function Diagram({ index, bands, grid, active, pair, highlight, pick, open, choo
                 })}
                 {lines.map(({ edge, label, lit }) => {
                     if (!label) return null;
-                    const caption = edge.authored?.label || edge.links[0]?.label;
+                    const caption = edge.caption || relationFlows[edge.flow];
                     return (
                         <button
-                            className="arch-edge"
+                            className="arch-edge" data-flow={edge.flow}
                             key={edge.key}
                             style={{ left: label.x, top: label.y }}
                             data-muted={!!selected.size && !lit}
@@ -145,12 +168,13 @@ function Diagram({ index, bands, grid, active, pair, highlight, pick, open, choo
                             onClick={() => choose(edge)}
                         >
                             {caption ? brief(caption) : edge.count + ' 条关系'}
-                            {caption && edge.count > 1 && <sup>+{edge.count - 1}</sup>}
+                            {caption && edge.count > 1 && <sup>×{edge.count}</sup>}
                         </button>
                     );
                 })}
             </div>
         </div>
+        </>
     );
 }
 
@@ -233,7 +257,7 @@ export default function Architecture({ data, views, scenes, selected, select, na
     // The top overview is always the canonical architecture. A task-specific
     // framework projection may exist beside it, but it must never replace the
     // project's structural map just because it was authored first.
-    const view = views?.find((v) => v.kind === 'framework' && v.level === 2 && v.role === 'architecture' && v.layout?.grid)
+    const view = views?.find((v) => v.kind === 'framework' && v.level === 2 && v.role === 'architecture')
         || views?.find((v) => v.kind === 'framework' && v.level === 2 && v.role !== 'perspective' && v.layout?.grid);
     const panel = useRef(null);
     const position = useRef(null);
@@ -369,7 +393,7 @@ export default function Architecture({ data, views, scenes, selected, select, na
             <Diagram
                 {...{ index, active, pair, highlight, pick, open, position }}
                 bands={data.framework.bands}
-                grid={view?.layout.grid}
+                grid={view?.layout?.grid}
                 choose={(e) => {
                     pick(e.from);
                     setPair(e.key);
@@ -427,7 +451,7 @@ export default function Architecture({ data, views, scenes, selected, select, na
                             <div key={i} className="wk-row">
                                 <button onClick={() => open(e.from)}>{name(e.from)}</button> →{' '}
                                 <button onClick={() => open(e.to)}>{name(e.to)}</button>
-                                <span>{e.label}</span>
+                                <span>{e.flow && relationFlows[e.flow] + ' · '}{e.label}</span>
                                 <small>{e.rationale}</small>
                             </div>
                         ))}

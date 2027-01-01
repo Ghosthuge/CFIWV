@@ -18,6 +18,7 @@ import * as yaml from 'js-yaml';
 
 import { derivedAnnotationFields, leafQName } from './sym';
 import { expandAliases, loadAliases, rootOfCfiwvFile } from './alias';
+import { isModuleRole, isRelationFlow, type ModuleRole, type RelationFlow } from './diagramSemantics';
 import { applyDerivedLevels } from './levels';
 import {
     parseDecisions,
@@ -141,6 +142,7 @@ export function groupBandId(group: GroupBox): string | undefined {
 }
 
 export interface GroupBox {
+    role?: ModuleRole;
     id: string;
     title: string;
     /**
@@ -207,6 +209,7 @@ export type AnnotationMap = Record<string, SymbolAnnotation>;
 
 /** One hand-drawn edge between two symbols (or, at the model level, groups). */
 export interface StoredEdge {
+    flow?: RelationFlow;
     from: string;
     to: string;
     label?: string;
@@ -456,6 +459,7 @@ function parseGroupBoxes(raw: unknown, issues?: MapDocIssue[]): GroupBox[] {
         if (interfaces) {
             box.interfaces = interfaces;
         }
+        if (isModuleRole(record.role)) box.role = record.role;
         const nonGoals = textField(record, 'nonGoals', 500);
         if (nonGoals) {
             box.nonGoals = nonGoals;
@@ -546,6 +550,7 @@ function cleanGroups(groups: GroupBox[]): GroupBox[] {
         if (group.interfaces) {
             clean.interfaces = group.interfaces;
         }
+        if (group.role) clean.role = group.role;
         if (group.nonGoals) {
             clean.nonGoals = group.nonGoals;
         }
@@ -628,6 +633,7 @@ function cleanSymbols(map: AnnotationMap): AnnotationMap {
 function cleanEdges(edges: StoredEdge[]): StoredEdge[] {
     return edges.map((edge) => {
         const clean: StoredEdge = { from: edge.from, to: edge.to };
+        if (edge.flow) clean.flow = edge.flow;
         if (edge.label) {
             clean.label = edge.label;
         }
@@ -666,6 +672,7 @@ function parseEdge(value: unknown): StoredEdge | undefined {
         return undefined;
     }
     const edge: StoredEdge = { from, to };
+    if (isRelationFlow(record.flow)) edge.flow = record.flow;
     const label = sanitizeMember(record.label);
     if (label) {
         edge.label = label;
@@ -1971,6 +1978,7 @@ export function addEdge(root: string, edge: StoredEdge): StoredEdge[] {
         const existing = doc.edges.find((item) => item.from === from && item.to === to);
         if (!existing) {
             const created: StoredEdge = { from, to };
+            if (edge.flow) created.flow = edge.flow;
             if (patch.label) {
                 created.label = patch.label;
             }
@@ -1993,6 +2001,10 @@ export function addEdge(root: string, edge: StoredEdge): StoredEdge[] {
             return true;
         }
         let changed = false;
+        if (edge.flow && edge.flow !== existing.flow) {
+            existing.flow = edge.flow;
+            changed = true;
+        }
         if (edge.label !== undefined) {
             if (existing.label !== patch.label) {
                 changed = true;
@@ -2752,9 +2764,11 @@ export function renameGroup(root: string, oldId: string, newId: string): GroupRe
             throw new Error(`group:${fromId} 不存在`);
         }
         box.id = toId;
-        const knowledge = doc.knowledge as { concepts?: { refs?: string[] }[]; links?: StoredEdge[] } | undefined;
+        const knowledge = doc.knowledge as { concepts?: { refs?: string[]; citation?: {from?:string;to?:string} }[]; links?: StoredEdge[] } | undefined;
         for (const concept of knowledge?.concepts ?? []) {
             if (concept.refs) concept.refs = concept.refs.map(ref => ref === fromRef ? toRef : ref);
+            if (concept.citation?.from === fromRef) concept.citation.from = toRef;
+            if (concept.citation?.to === fromRef) concept.citation.to = toRef;
         }
         for (const link of knowledge?.links ?? []) {
             if (link.from === fromRef) link.from = toRef;

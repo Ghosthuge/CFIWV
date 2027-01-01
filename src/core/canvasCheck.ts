@@ -690,7 +690,7 @@ function runCheck(opts: Option, outcome: CheckOutcome): number {
     // A design map is authored before the code: L0 evidence and one-owner completeness are
     // expected to be missing, and DESIGN-* rules take over the completeness checks.
     const DESIGN = isDesignMode(doc);
-    const knowledge = knowledgeIssues(doc, CODE || undefined);
+    const knowledge = knowledgeIssues(doc, CODE, ROOT);
     for (const error of knowledge.errors) fail('KNOWLEDGE-INVALID', error);
     for (const warning of knowledge.warnings) warn('KNOWLEDGE-EVIDENCE', warning);
     if (opts.json) {

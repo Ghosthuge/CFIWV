@@ -15,6 +15,8 @@ const options = {
   bundle: true,
   format: 'cjs',
   platform: 'node',
+  // Bundle static imports instead of jsonc-parser's UMD factory and dynamic require.
+  alias: { 'jsonc-parser': 'jsonc-parser/lib/esm/main.js' },
   target: 'node18',
   external: ['vscode'],
   // web-tree-sitter's ESM build reads import.meta.url, which a CommonJS bundle doesn't have.

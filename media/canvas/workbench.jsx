@@ -547,7 +547,7 @@ export default function Workbench({ data, views, architectureObjects, architectu
                 if (msg.type === 'workError' && msg.action === 'propose') {
                     setStep(old => old && old.replyId === msg.replyId ? {...old, error:msg.text} : old);
                 }
-                if (msg.type === 'workError' && ['acceptProposal', 'cardSource', 'walkEvidence', 'stub'].includes(msg.action)) {
+                if (msg.type === 'workError' && !msg.citationRequest && ['acceptProposal', 'cardSource', 'walkEvidence', 'stub'].includes(msg.action)) {
                     setError(msg.text);
                     setBusy(false);
                     if (msg.action === 'walkEvidence') setEvidence(null);
@@ -626,8 +626,8 @@ export default function Workbench({ data, views, architectureObjects, architectu
         }
     }
     const refs = [
-        ...data.groups.map((g) => ['group:' + g.id, g.title + ' · ' + g.id]),
-        ...data.functions.map((f) => [f.sym, f.label + ' · ' + f.sym]),
+        ...data.groups.map((g) => ['group:' + g.id, g.title + ' · ' + g.id, g.description]),
+        ...data.functions.map((f) => [f.sym, f.label + ' · ' + f.sym, f.note]),
     ];
     const pending = rows.map(r => r.action);
     const drafts = pending.filter((a) => a.id && ['concept', 'component', 'module'].includes(a.op));
@@ -635,7 +635,7 @@ export default function Workbench({ data, views, architectureObjects, architectu
         (a.op === 'concept' ? 'concept:' : 'group:') + a.id,
         (a.title || a.id) + ' · 待采纳',
     ]);
-    const existing = [...data.concepts.map((c) => ['concept:' + c.id, c.title + ' · ' + c.id]), ...refs];
+    const existing = [...data.concepts.map((c) => ['concept:' + c.id, c.title + ' · ' + c.id, [c.description,c.reasoning,c.source].join(' ')]), ...refs];
     const ends = [...existing, ...projected];
     const options = {
         module: [

@@ -173,12 +173,42 @@ function sha256(file) {
     assert.strictEqual(json.code, 0, json.stderr);
     const report = JSON.parse(json.stdout);
     assert.strictEqual(report.schema, 'cfiwv-anchor/1');
+    assert.equal(report.revision,crypto.createHash('sha256').update(fs.readFileSync(evidence)).digest('hex'));
     assert.deepStrictEqual(report.matches.map((item) => item.line), [2, 3]);
     const text = runCli(['map', 'anchor', '--root', root, '--file', 'data.json', '--text', 'frames_total']);
     assert.strictEqual(text.code, 0, text.stderr);
     assert.ok(text.stdout.includes('data.json:2:'), text.stdout);
+    fs.writeFileSync(evidence, '{"MAX_LEN":1,"info":[{"LEN":2},{"LEN":3}]}');
+    const field = runCli(['map','anchor','--root',root,'--file','data.json','--pointer','/info/1/LEN','--json']);
+    assert.strictEqual(field.code,0,field.stderr);
+    assert.deepStrictEqual(JSON.parse(field.stdout).matches.map(m=>m.text),['"LEN":3']);
+    fs.writeFileSync(path.join(root,'guide.md'),'# 上电流程\n\n电源上电使能后\n至少延迟 20 ms。');
+    const match = runCli(['map','anchor','--root',root,'--file','guide.md','--text','上电使能延迟','--similar','--json']);
+    assert.strictEqual(match.code,0,match.stderr);
+    assert.deepStrictEqual(JSON.parse(match.stdout).matches.map(m=>[m.line,m.end]),[[3,4]]);
     const missing = runCli(['map', 'anchor', '--root', root, '--file', 'data.json', '--key', 'missing_key']);
     assert.strictEqual(missing.code, 1, 'missing evidence anchor should be a non-zero result');
+}
+
+// Architectural labels are optional, independent of review state and citations.
+{
+    const root = makeMap();
+    const cli = (...args) => runCli(['map', ...args, '--root',root,'--json']);
+    const edit = (...args) => {
+        const r = cli(...args,'--write');
+        assert.strictEqual(r.code,0,r.stderr + r.stdout);
+    };
+    const pair = ['function:src/a.c:handle','function:src/b.c:run'];
+    const before = JSON.parse(cli('edge','get',...pair).stdout);
+    edit('group','set','mod-b','--role','storage');
+    edit('edge','set',...pair,'--flow','data');
+    assert.deepStrictEqual(JSON.parse(cli('edge','get',...pair).stdout),{...before,flow:'data'});
+    assert.equal(JSON.parse(cli('group','get','mod-b').stdout).role,'storage');
+    assert.notEqual(cli('group','set','mod-a','--role','unknown').code,0);
+    assert.notEqual(cli('edge','set',...pair,'--flow','optional-unknown').code,0);
+    const model = JSON.parse(cli('model-dump','--level','2').stdout);
+    assert.equal(model.nodes.find(n=>n.sym==='group:mod-b').role,'storage');
+    assert.equal(model.edges[0].flow,'data');
 }
 
 // --- 3. map export --format json: the whole authored model, read-only ------------

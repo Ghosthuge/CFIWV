@@ -2,6 +2,7 @@
 // One 228x84 card with a port on each of its four sides.
 
 import React from 'react';
+import { moduleRoles } from '../../src/core/diagramSemantics';
 import { Handle, Position } from '@xyflow/react';
 import { edgeCount } from './cluster.js';
 import { accentOf, tintOf } from './model.js';
@@ -37,7 +38,7 @@ export function CanvasNode({ data, selected }) {
     const evidenceKind = !isGroup && typeof node.evidenceKind === 'string' ? node.evidenceKind : '';
     const badge = statusBadgeOf(node);
     const responsibility = node.description || node.contract || node.note;
-    const members = '成员 ' + (node.memberCount ?? 0);
+    const members = [moduleRoles[node.role],'成员 ' + (node.memberCount ?? 0)].filter(Boolean).join(' · ');
     const second = node.stub
         ? '入 ' + edgeCount(node.incoming) + ' · 出 ' + edgeCount(node.outgoing) + ' · 内部 ' + edgeCount(node.internal)
         : isGroup ? responsibility || members

@@ -9,6 +9,7 @@
 //
 // Layering rule: pure Node, no `vscode` import.
 
+import { isModuleRole, isRelationFlow } from './diagramSemantics';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as yaml from 'js-yaml';
@@ -23,7 +24,6 @@ import {
     addEdge as groupsAddEdge,
     removeEdge as groupsRemoveEdge,
     updateAnnotation,
-    updateEdge,
     deleteGroupInMap,
     updateGroupInMap,
     updateGroup,
@@ -102,8 +102,12 @@ function invalidStatus(status: string | undefined): string | undefined {
 /** Merge `fields` into a StoredEdge in place (plain fields; ownership is the caller's job). */
 function applyEdgeFields(
     edge: StoredEdge,
-    fields: { kind?: string; label?: string; fromHandle?: string; toHandle?: string; evidence?: string },
+    fields: { kind?: string; flow?: string; label?: string; fromHandle?: string; toHandle?: string; evidence?: string },
 ): void {
+    if (fields.flow !== undefined) {
+        if (isRelationFlow(fields.flow)) edge.flow = fields.flow;
+        else delete edge.flow;
+    }
     if (fields.label !== undefined) {
         if (fields.label.trim()) {
             edge.label = fields.label.trim();
@@ -799,6 +803,7 @@ export class MapEditor {
         contract?: string;
         interfaces?: string;
         nonGoals?: string;
+        role?: string;
         status?: GroupStatus;
         memberCount: number;
     }> {
@@ -813,6 +818,7 @@ export class MapEditor {
                 ...(g.layer ? { layer: g.layer } : {}),
                 ...(g.contract ? { contract: g.contract } : {}),
                 ...(g.interfaces ? { interfaces: g.interfaces } : {}),
+                ...(g.role ? { role:g.role } : {}),
                 ...(g.nonGoals ? { nonGoals: g.nonGoals } : {}),
                 ...(g.status ? { status: g.status } : {}),
                 memberCount: g.members.length,
@@ -837,6 +843,7 @@ export class MapEditor {
             contract?: string;
             interfaces?: string;
             nonGoals?: string;
+            role?: string;
             status?: string;
         },
         write: boolean,
@@ -846,6 +853,7 @@ export class MapEditor {
         if (!cleanId) {
             return errReport(action, write, 'group id must not be empty');
         }
+        if (fields.role && !isModuleRole(fields.role)) return errReport(action, write, 'invalid module role: ' + fields.role);
         const statusError = invalidStatus(fields.status);
         if (statusError) {
             return errReport(action, write, statusError);
@@ -874,6 +882,7 @@ export class MapEditor {
             level,
             members: [...members],
         };
+        if (isModuleRole(fields.role)) newGroup.role = fields.role;
         if (fields.description) {
             newGroup.description = fields.description.trim().slice(0, 500);
         }
@@ -932,6 +941,7 @@ export class MapEditor {
             contract?: string;
             interfaces?: string;
             nonGoals?: string;
+            role?: string;
             status?: string;
         },
         write: boolean,
@@ -941,6 +951,7 @@ export class MapEditor {
         if (!cleanId) {
             return errReport(action, write, 'group id must not be empty');
         }
+        if (fields.role && !isModuleRole(fields.role)) return errReport(action, write, 'invalid module role: ' + fields.role);
         const statusError = invalidStatus(fields.status);
         if (statusError) {
             return errReport(action, write, statusError);
@@ -982,6 +993,11 @@ export class MapEditor {
             }
             if (Object.keys(patch).length > 0) {
                 d.groups = updateGroup(d.groups, cleanId, patch);
+            }
+            if (fields.role !== undefined) {
+                const group = d.groups.find(g => g.id === cleanId)!;
+                if (isModuleRole(fields.role)) group.role = fields.role;
+                else delete group.role;
             }
             // Handle layer/band separately since updateGroup doesn't cover them
             if (layerValue !== undefined) {
@@ -1253,6 +1269,7 @@ export class MapEditor {
         from: string;
         to: string;
         kind?: string;
+        flow?: string;
         label?: string;
         evidence?: string;
     }> {
@@ -1268,6 +1285,7 @@ export class MapEditor {
                 to: e.to,
                 ...(e.kind ? { kind: e.kind } : {}),
                 ...(e.label ? { label: e.label } : {}),
+                ...(e.flow ? {flow:e.flow} : {}),
                 ...(e.evidence ? { evidence: e.evidence } : {}),
             }));
     }
@@ -1282,10 +1300,11 @@ export class MapEditor {
     addEdge(
         from: string,
         to: string,
-        fields: { kind?: string; label?: string; fromHandle?: string; toHandle?: string; evidence?: string },
+        fields: { kind?: string; flow?: string; label?: string; fromHandle?: string; toHandle?: string; evidence?: string },
         write: boolean,
     ): MapEditorReport {
         const action = 'addEdge';
+        if (fields.flow && !isRelationFlow(fields.flow)) return errReport(action,write,'invalid relation flow: ' + fields.flow);
         const cleanFrom = from.trim();
         const cleanTo = to.trim();
         if (!cleanFrom || !cleanTo) {
@@ -1314,19 +1333,8 @@ export class MapEditor {
             report.changes.push({ file, kind: exists ? 'edge update' : 'edge', count: 1 });
             return report;
         }
-        const edge: StoredEdge = {
-            from: cleanFrom,
-            to: cleanTo,
-            ...(fields.kind === 'manual' || fields.kind === 'confirmed' ? { kind: fields.kind } : {}),
-            ...(fields.label ? { label: fields.label.trim() } : {}),
-            ...(fields.fromHandle === 't' || fields.fromHandle === 'r' || fields.fromHandle === 'b' || fields.fromHandle === 'l'
-                ? { fromHandle: fields.fromHandle }
-                : {}),
-            ...(fields.toHandle === 't' || fields.toHandle === 'r' || fields.toHandle === 'b' || fields.toHandle === 'l'
-                ? { toHandle: fields.toHandle }
-                : {}),
-            ...(fields.evidence !== undefined ? { evidence: fields.evidence.trim() } : {}),
-        };
+        const edge: StoredEdge = {from:cleanFrom,to:cleanTo};
+        applyEdgeFields(edge,fields);
         try {
             if (target && !('error' in target)) {
                 updateFragmentDoc(this.root, target.rel, (d) => {
@@ -1353,10 +1361,11 @@ export class MapEditor {
     setEdge(
         from: string,
         to: string,
-        fields: { kind?: string; label?: string; fromHandle?: string; toHandle?: string; evidence?: string },
+        fields: { kind?: string; flow?: string; label?: string; fromHandle?: string; toHandle?: string; evidence?: string },
         write: boolean,
     ): MapEditorReport {
         const action = 'setEdge';
+        if (fields.flow && !isRelationFlow(fields.flow)) return errReport(action,write,'invalid relation flow: ' + fields.flow);
         const cleanFrom = from.trim();
         const cleanTo = to.trim();
         if (!cleanFrom || !cleanTo) {
@@ -1377,63 +1386,18 @@ export class MapEditor {
             report.changes.push({ file: this.writeFile(), kind: 'edge', count: 1 });
             return report;
         }
-        if (target && !('error' in target)) {
-            // Write the whole patch into the fragment that owns the edge.
-            try {
-                updateFragmentDoc(this.root, target.rel, (d) => {
-                    const edge = d.edges.find((e) => e.from === cleanFrom && e.to === cleanTo);
-                    if (!edge) {
-                        return false;
-                    }
-                    applyEdgeFields(edge, fields);
-                    return true;
-                });
-            } catch (error) {
-                return errReport(action, true, (error as Error).message);
-            }
-            const fragmentReport = okReport(action, true);
-            fragmentReport.changes.push({ file: target.rel, kind: 'edge', count: 1 });
-            return fragmentReport;
-        }
-        // Use updateEdge for label/kind fields, and updateCanvasDoc for handle fields
+        // Apply exactly the supplied fields in one write. Annotating flow or
+        // ports must not erase the original label, evidence or review status.
+        const apply = (d:CanvasDoc) => {
+            const edge = d.edges.find(e => e.from === cleanFrom && e.to === cleanTo);
+            if (!edge) return false;
+            applyEdgeFields(edge,fields);
+            return true;
+        };
         try {
-            // `evidence` is only patched when the caller passed it: flipping `kind` with a
-            // bare `map edge set` must not silently throw away a verified file:line.
-            const patch: Parameters<typeof updateEdge>[3] = {
-                label: fields.label ?? null,
-                kind: fields.kind === 'manual' || fields.kind === 'confirmed' ? fields.kind : null,
-            };
-            if (fields.evidence !== undefined) {
-                patch.evidence = fields.evidence;
-            }
-            updateEdge(this.root, cleanFrom, cleanTo, patch);
-            // Handle fromHandle/toHandle via direct update
-            if (fields.fromHandle !== undefined || fields.toHandle !== undefined) {
-                updateCanvasDoc(this.root, (d) => {
-                    const edge = d.edges.find((e) => e.from === cleanFrom && e.to === cleanTo);
-                    if (!edge) return false;
-                    let changed = false;
-                    if (fields.fromHandle !== undefined) {
-                        const fh = fields.fromHandle;
-                        if (fh === 't' || fh === 'r' || fh === 'b' || fh === 'l') {
-                            edge.fromHandle = fh;
-                        } else {
-                            delete edge.fromHandle;
-                        }
-                        changed = true;
-                    }
-                    if (fields.toHandle !== undefined) {
-                        const th = fields.toHandle;
-                        if (th === 't' || th === 'r' || th === 'b' || th === 'l') {
-                            edge.toHandle = th;
-                        } else {
-                            delete edge.toHandle;
-                        }
-                        changed = true;
-                    }
-                    return changed;
-                });
-            }
+            if (target && 'error' in target) return errReport(action,write,target.error);
+            if (target) updateFragmentDoc(this.root,target.rel,apply);
+            else updateCanvasDoc(this.root,apply);
         } catch (error) {
             return errReport(action, true, (error as Error).message);
         }

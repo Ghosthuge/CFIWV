@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { knowledgeKinds, knowledgeFields, referenceIndex, referenceReport } from '../../src/core/knowledgeGraph';
+import { rankText } from '../../src/core/textMatch';
 import { send } from './bridge.js';
 import sample from '../../examples/knowledge.json';
 
@@ -35,8 +36,8 @@ export function ReferencePicker({ choices, value, change, self }) {
     const [query, search] = useState('');
     const selected = new Set(value);
     const names = new Map(choices);
-    const available = choices.filter(([id, label]) => id !== self && !selected.has(id) &&
-        (label + ' ' + id).toLowerCase().includes(query.trim().toLowerCase()));
+    const available = rankText(choices.filter(([id]) => id !== self && !selected.has(id)),
+        query, ([id, label, content]) => [id, label, content]);
     return (
         <div className="wk-stack">
             <b>引用对象 · {value.length} 个</b>
@@ -102,22 +103,29 @@ export default function Library({ data, stage, target, focus, navigate, showMap,
     const [filter, setFilter] = useState('all');
     const { names, incoming } = index;
     const cards = new Map(data.concepts.map(c => ['concept:' + c.id, c]));
-    const matches = [...names.keys()].filter(id => {
+    const candidates = [...names.keys()].filter(id => {
         if (filter === 'shared' && (incoming.get(id)?.length || 0) < 2) return false;
         if (filter === 'code' && cards.has(id)) return false;
         if (filter === 'cards' && !cards.has(id)) return false;
+        return true;
+    });
+    const matches = rankText(candidates, query, id => {
         const card = cards.get(id);
         const fields = card ? [knowledgeKinds[card.kind || 'concept'], card.description,
             ...Object.keys(knowledgeFields).map(key => card[key])] : [];
-        return [id, names.get(id), ...fields].join(' ').toLowerCase().includes(query.trim().toLowerCase());
+        return [id, names.get(id), ...fields];
     });
     const [derive,setDerive] = useState('');
-    const active = names.has(target) ? target : matches[0];
+    const active = matches.includes(target) ? target : matches[0];
+    // Following a reference is explicit navigation, even outside the current filter.
+    useEffect(() => {
+        if (target && names.has(target) && !matches.includes(target)) { search(''); setFilter('all'); }
+    }, [target]);
     useEffect(() => { if (derive !== active) cardFocus.current = {anchor:active}; }, [active,derive,cardFocus]);
     const report = active && referenceReport(data, active, index);
     const card = cards.get(active);
     const canDerive = card?.kind !== 'source' && !!card?.reasoning?.trim();
-    const jump = id => <button key={id} title={id} onClick={() => focus(id)}>{names.get(id) || id} →</button>;
+    const jump = id => <button key={id} title={id} onClick={() => { search(''); setFilter('all'); focus(id); }}>{names.get(id) || id} →</button>;
     return (
         <div className="wk-stack">
             <div className="wk-row">
@@ -166,7 +174,11 @@ export default function Library({ data, stage, target, focus, navigate, showMap,
                             <li key={i}>{s} <button onClick={() => ask(active, 'basis', '第 ' + (i + 1) + ' 步「' + s + '」为什么成立？')}>补这步依据</button></li>)}</ol></div>}
                         </>}
                         {card?.source && <div><b>资料来源</b>　{card.source}
-                            {/:\d+-\d+$/.test(card.source) && <button onClick={() => send({type:'cardSource',id:card.id})}>打开来源</button>}
+                            {card.citation && <small> · {{related:'相关',supports:'支持',refutes:'反驳'}[card.citation.relation]}
+                                {card.citation.pointer && ' · ' + card.citation.pointer}
+                                {card.citation.from && ' · ' + names.get(card.citation.from) + ' → ' + names.get(card.citation.to)}
+                                {' · 版本 ' + card.citation.revision.slice(0,10)}</small>}
+                            {(/:\d+-\d+$/.test(card.source) || card.citation) && <button onClick={() => send({type:'cardSource',id:card.id})}>打开来源</button>}
                         </div>}
                         <div className="wk-row">
                             <button onClick={() => showMap(active)}>图中查看</button>

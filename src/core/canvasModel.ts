@@ -33,6 +33,7 @@ import { splitQName } from './sym';
 export type CanvasLevel = number;
 
 export interface CanvasNode {
+    role?: GroupBox['role'];
     /** L0: the function anchor; L>=1: `group:<id>`. */
     sym: string;
     /** Display name: symbol label (or short name) / group title. */
@@ -82,6 +83,7 @@ export interface CanvasNode {
 }
 
 export interface CanvasEdge {
+    flow?: StoredEdge['flow'];
     id: string;
     from: string;
     to: string;
@@ -591,6 +593,7 @@ function buildFunctionLayer(input: BuildCanvasInput): {
         if (edge.rationale) {
             drawn.rationale = edge.rationale;
         }
+        if (edge.flow) drawn.flow = edge.flow;
         if (edge.evidence) drawn.evidence = edge.evidence;
         edges.push(drawn);
         const from = bySym.get(edge.from);
@@ -692,6 +695,7 @@ function buildGroupLayer(input: BuildCanvasInput, level: GroupLevel): {
         if (group.interfaces) {
             node.interfaces = group.interfaces;
         }
+        if (group.role) node.role = group.role;
         if (group.nonGoals) {
             node.nonGoals = group.nonGoals;
         }
@@ -747,7 +751,7 @@ function buildGroupLayer(input: BuildCanvasInput, level: GroupLevel): {
         if (owner?.level === level) owners.set('group:' + child.id, owner);
     }
     const declared = new Map<string, CanvasEdge>();
-    const aggregates = new Map<string, { from: string; to: string; count: number; confirmed: boolean; label?: string }>();
+    const aggregates = new Map<string, { from: string; to: string; count: number; confirmed: boolean; flow?: StoredEdge['flow']; label?: string }>();
     let ungrouped = 0;
     for (const edge of input.edges) {
         const fromGroup = owners.get(edge.from);
@@ -772,6 +776,7 @@ function buildGroupLayer(input: BuildCanvasInput, level: GroupLevel): {
         const existing = aggregates.get(key);
         if (existing) {
             existing.count += 1;
+            if (existing.flow !== edge.flow) existing.flow = undefined;
             existing.confirmed = existing.confirmed && edge.kind === 'confirmed';
             if (!existing.label && edge.label) {
                 existing.label = edge.label;
@@ -781,6 +786,7 @@ function buildGroupLayer(input: BuildCanvasInput, level: GroupLevel): {
                 from: fromSym,
                 to: toSym,
                 count: 1,
+                flow: edge.flow,
                 confirmed: edge.kind === 'confirmed',
                 label: edge.label,
             });
@@ -807,6 +813,7 @@ function buildGroupLayer(input: BuildCanvasInput, level: GroupLevel): {
             kind: entry.confirmed ? 'confirmed' : 'manual',
             n: entry.count,
         };
+        if (entry.flow) drawn.flow = entry.flow;
         if (entry.count > 1) {
             drawn.label = `${entry.count} 条`;
         } else if (entry.label) {
